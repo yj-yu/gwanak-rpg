@@ -708,27 +708,69 @@ SPEC["29"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=3.6,nf=3;
   box(A,M.at(0,ls*(M.wid/2+1.15)),r.Y+2.95,11.5,.62,2.3,M.ry,TL.CPX,[.80,.87,.92]);steps(A,M,0,ls,6,r.Y,3);
   sign(A,"29",M.at(0,ls*(M.wid/2+0.65)),[M.ay[0]*ls,M.ay[1]*ls],YT+FH-1.4,1.1);
   return {top:YT+FH+0.65,fl:nf,r};};
-/* 139-1동 기초과학공동기기원: 밝은 회색 금속 패널 3층 상자, 한쪽 끝 유리 로비와 짙은 처마, 옥상 안테나 */
+/* 139-1동 기초과학공동기기원(로드뷰 1213023571, 1213022476, 1213022473, 1213022470, 2026-08). 순환도로 쪽은 세로 이음의 폭이 제각각인
+   회녹색 금속판 두 층에 크기가 다른 네모 창이 흩어지고, 오른쪽 아래는 들어간 유리 로비와 얇고 짙은 처마다. 뒤 골목을 따라서는
+   거푸집 구멍이 보이는 밝은 노출 콘크리트가 낮게 이어진다. 처마 밑에 가는 띠창, 아래에 창살 달린 작은 창과 짙은 하역문.
+   지도 외곽선에 없는 서쪽 끝 17m 도 짓는다. 골목 땅은 게임이 실물보다 가팔라 작은 창은 땅에서 잰 높이로 둔다. */
 SPEC["139-1"]=(A,b,P)=>{
-  const F=streetFace(P,[.87,.48]),M=frame(P),FH=5.18,nf=2;
+  const F=streetFace(P,[.87,.48]),S=streetFace(P,[-.474,.881]),FH=5.18,nf=2,metal=[.62,.70,.69],pale=[1.72,1.98,2.62];
+  const move=(p,q,k)=>[p[0]+q[0]*k,p[1]+q[1]*k],line=(t,k=0)=>move(S.point(t/S.length),F.right,k),split=S.length-10.7;
+  const tall=[line(split),line(S.length),line(S.length,F.length),line(split,F.length)];
   A.approach=F.n;
-  const r=slab(A,P,{nf,FH,seed:1391,M,skip:e=>F.front(e),tile:c=>{
-    if(c.f<0)return TL.CPX;
-    if(F.front(c.e)&&c.f===0)return TL.GLASS;
-    return c.f===1&&c.k%3!==2?TL.CPW:TL.CPX;
-  }});
-  const top=r.Y+nf*FH;capParapet(A,P,top,.5,TL.CPX,W1,TL.CPX);
+  const [gmin]=groundRange(tall),Y=gmin+.12,top=Y+nf*FH,side=streetFace(tall,S.n),joint=[.30,.33,.33];
+  const r=slab(A,tall,{nf,FH,Y,seed:1391,skip:e=>F.front(e)||S.n[0]*e.n[0]+S.n[1]*e.n[1]>.92,tile:()=>TL.CPX,tint:metal});
+  capParapet(A,tall,top,.5,TL.CPX,metal,TL.CPX);
+  // 금속판 이음: 벽에서 1cm 앞의 가는 짙은 줄
+  const seam=(face,x0,x1,y0,y1)=>{const n=face.n,V=(x,y)=>{const q=face.point(x/face.length,.012);return [q[0],y,q[1],n[0],0,n[1],...tileUV(TL.CPX,.12,.2),(1799*NT+TL.CPX+.5)/NT,.5,...joint];};quad(A,V(x0,y0),V(x1,y0),V(x1,y1),V(x0,y1));};
+  const noise=(k,j)=>{const v=Math.sin(k*127.1+j*311.7)*43758.5;return v-Math.floor(v);};
+  const seams=(face,x0,x1,y0,y1,id)=>{const n=Math.max(1,Math.round((x1-x0)/.95));let last=x0;
+    for(let i=1;i<=n;i++){const x=i===n?x1:x0+(x1-x0)*(i-.3+.6*noise(id,i))/n;seam(face,x-.018,x+.018,y0,y1);
+      const y=y0+(y1-y0)*(.12+.76*noise(id+3,i));seam(face,last,x,y-.016,y+.016);last=x;}};
   const cuts=[0,.145,.285,.39,.50,.605,.710,.815,.915,1],widths=[.89,1.02,.63,.49,.90,.51,1,.52,.60];
   for(let f=0;f<2;f++)for(let k=0;k<cuts.length-1;k++){
-    const u=cuts[k],v=cuts[k+1],width=(v-u)*F.length;
+    const u=cuts[k],v=cuts[k+1],width=(v-u)*F.length,y0=r.Y+f*FH;
     if(f===0&&u>=.50){
       facadeBand(A,F,u,v,r.Y,FH,.16,-.37,TL.GLC);
       continue;
     }
-    const aperture=widths[k]*(f===0?.63:1),base=f===0?FH*.60:FH*(k%3===0?.50:.45);
-    observatoryOpening(A,F,u,v,0,r.Y+f*FH,FH,TL.CPX,
-      {left:(width-aperture)/2,right:(width+aperture)/2,bottom:base,top:base+aperture,depth:.22,frame:.048,verticals:[],horizontals:k%3===1?[.57]:[],glassTile:TL.DG,glassShade:.43});
+    const aperture=widths[k]*(f===0?.63:1),base=f===0?FH*.60:FH*(k%3===0?.50:.45),left=(width-aperture)/2,x=u*F.length;
+    observatoryOpening(A,F,u,v,0,y0,FH,TL.CPX,
+      {left,right:left+aperture,bottom:base,top:base+aperture,depth:.22,frame:.048,verticals:[],horizontals:k%3===1?[.57]:[],glassTile:TL.DG,glassShade:.43,tint:metal});
+    seams(F,x,x+left-.06,y0,y0+FH,k*7+f);seams(F,x+left+aperture+.06,x+width,y0,y0+FH,k*7+f+40);
   }
+  const plain=(face,x0,x1,y0,y1,tint=pale,tile=TL.CONC)=>{const n=face.n,k=.84+.16*Math.abs(n[0]);
+    for(let x=x0;x<x1-.02;x+=3.6)for(let y=y0;y<y1-.02;y+=3.6){const c=Math.min(x1,x+3.6),h=Math.min(y1,y+3.6),V=(X,H)=>{const q=face.point(X/face.length);return [q[0],H,q[1],n[0],0,n[1],...tileUV(tile,(X-x)/3.6,(H-y)/3.6),(1799*NT+tile+.5)/NT,.5,...tint.map(v=>v*k)];};
+      quad(A,V(x,y),V(c,y),V(c,h),V(x,h));}};
+  const low=q=>Math.min(...q.map(p=>gh(...p)));
+  plain(side,0,side.length,low(tall)-.6,top,metal,TL.CPX);seams(side,.02,side.length-.02,low(tall)-.6,top,90);
+  // 골목 쪽 화강석 턱
+  facadeBand(A,side,0,1,low([side.point(0,1),side.point(1,1)])-.3,.75,1.05,.52,TL.STONE,[1.2,1.16,1.12]);
+  // 낮은 콘크리트 덩어리 둘: 외곽선 안쪽과, 1.6m 물러난 서쪽 끝
+  const west=[line(-16.8,1.6),line(-.02,1.6),line(-.02,8.8),line(-16.8,8.8)],body=[line(0),line(split),line(split,F.length),...P.slice(3)];
+  const block=(Q,n,windows,door,roofY)=>{const face=streetFace(Q,S.n),w=face.length/n,mid=roofY-3.5,foot=roofY-7;
+    walls(A,Q,{Y0:foot-3.5,FH:3.5,fmin:0,f1:3,seed:77,tint:pale,tile:c=>c.e.i===face.i||(Q===west&&c.e.n[0]*F.n[0]+c.e.n[1]*F.n[1]<-.9)?-1:TL.CONC});
+    capParapet(A,Q,roofY,.12,TL.CONC,pale,TL.CONC);
+    for(let k=0;k<n;k++){const u=k/n,v=(k+1)/n,g=gh(...face.point((k+.5)/n,.9));
+      observatoryOpening(A,face,u,v,0,mid,3.5,TL.CONC,{left:k%2?.02:.22,right:w-(k%2?.22:.02),bottom:1.45,top:2.05,depth:.2,frame:.04,verticals:[.33,.67],glassTile:TL.DG,glassShade:.55,tint:pale});
+      if(k%2===0)box(A,face.point(u+.01/face.length,.10),mid+1.25,.34,1.1,.42,face.angle,TL.CONC,pale.map(v=>v*.92));
+      if(windows.includes(k)){const sill=Math.max(.12,Math.min(2.1,g+1.65-foot)),x=(w-1.2)/2;
+        observatoryOpening(A,face,u,v,0,foot,3.5,TL.CONC,{left:x,right:x+1.2,bottom:sill,top:sill+1.25,depth:.24,frame:.045,verticals:[.17,.33,.5,.67,.83],glassTile:TL.DG,glassShade:.45,tint:pale});
+        box(A,face.point((k+.5)/n,.12),foot+sill+1.25,1.5,.12,.34,face.angle,TL.CONC,pale.map(v=>v*.86));box(A,face.point(u+(x-.07)/face.length,.12),foot+sill-.35,.13,1.6,.34,face.angle,TL.CONC,pale.map(v=>v*.86));}
+      else if(k===door)observatoryOpening(A,face,u,v,0,foot,3.5,TL.CONC,{left:.35,right:w-.55,bottom:Math.max(.02,Math.min(1.2,g-foot)),top:3.42,depth:1.1,frame:.02,glassTile:TL.DARK,glassShade:.3,tint:pale});
+      else plain(face,u*face.length,v*face.length,foot,mid);
+    }
+    if(door!=null)for(const o of [.06,.32])box(A,face.point((door+1)/n+o/face.length,.14),foot-1,.15,roofY-foot+1,.15,face.angle,TL.CPX,[.86,.92,1.02]);
+    plain(face,0,face.length,low(Q)-.6,foot);
+    return foot;};
+  const roofY=low(west)+6.9;block(body,7,[2,4,6],0,roofY+1.1);const foot=block(west,5,[1,3],null,roofY);
+  // 서쪽 끝 벽: 큰 창과 작은 창 하나씩
+  const end=streetFace(west,F.n.map(v=>-v)),g=gh(...end.point(.8,.8)),h=roofY-3.5-foot;
+  plain(end,0,end.length,low(west)-.6,foot);plain(end,0,end.length,roofY-3.5,roofY);
+  for(const [u,v,x,size,y] of [[0,.5,.85,.95,1.45],[.5,1,end.length/2-3.0,1.6,.95]])
+    observatoryOpening(A,end,u,v,0,foot,h,TL.CONC,{left:x,right:x+size,bottom:Math.max(.1,g+y-foot),top:Math.max(.1,g+y-foot)+size*1.03,depth:.2,frame:.045,verticals:[],glassTile:TL.DG,glassShade:.6,tint:pale});
+  // 지도 외곽선 밖이라 걷는 이가 뚫지 않게 따로 막는다
+  b.bb[0]=Math.min(b.bb[0],...west.map(p=>p[0]));
+  b.postAt=(x,z,pad=0)=>{const q=[x-west[0][0],z-west[0][1]],s=q[0]*S.right[0]+q[1]*S.right[1],t=q[0]*F.right[0]+q[1]*F.right[1];return s>-pad&&s<16.8+pad&&t>-pad&&t<7.2+pad;};
   const access=F.point(.73,1.35),entryY=Math.max(r.Y,gh(...access),window.Roads?.surfaceH?.(...access)||0)+.10;
   const canopyY=Math.max(r.Y+FH-.22,entryY+2.75);
   facadeBand(A,F,.50,.99,canopyY,.36,2.4,.90,TL.DARK,[1.20,1.20,1.20]);
@@ -918,7 +960,7 @@ SPEC["143"]=(A,b,P)=>{
   // 서쪽 볼록한 모서리의 네 변
   const curved=e=>{const a=P[e.i],c=P[(e.i+1)%P.length];
     return (a[0]+c[0])*.5<161&&Math.min(a[1],c[1])<439&&Math.max(a[1],c[1])>420;};
-  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>e.i===court.i,tile:c=>curved(c.e)?(c.f===1&&c.k%3===1?TL.GLASS:TL.UGL):c.k%4===2?TL.GLASS:TL.UGL});
+  const r=slab(A,P,{nf:2,FH:FL,Y,seed:143,skip:e=>court.front(e)||e.i<2,tile:c=>c.k%4===2?TL.GLASS:TL.UGL});
   // 길 쪽 1층: u 는 북동 끝 0 에서 남서 모서리 1
   const L=court.length,low=Math.min(...[0,.25,.5,.75,1].map(u=>gh(...court.point(u,.5))))-.6,floor=grade+.42;
   const ugl=(u0,u1,off,head)=>{const w=(u1-u0)*L,n=Math.max(1,Math.round(w/3.6));
@@ -940,6 +982,26 @@ SPEC["143"]=(A,b,P)=>{
   for(let i=0;i<3;i++)box(A,court.point(.93,dn-.02+i*.32),low,.07*L,floor-low-.14*(i+1),.34,court.angle,TL.STONE,[1.1,1.09,1.07]);
   for(const h of [.38,.66,.94])bar(A,court.point(.592,dn-.35),court.point(.885,dn-.35),floor+h,.05,.05,TL.CPX);
   for(let k=0;k<=8;k++)box(A,court.point(.592+.293*k/8,dn-.35),floor,.05,.96,.05,court.angle,TL.CPX);
+  // 서쪽 모퉁이(로드뷰 1212805213, 2026-07): 1층은 벽 안으로 물러난 맑은 유리벽이고 모난 콘크리트 기둥이 위층을 받친다.
+  // 북서쪽은 길에서 넓은 화강석 계단으로 오르고, 서쪽은 화단 뒤로 유리벽이 이어진다
+  {const p0=P[0],p1=P[1],p2=P[2],inner=offsetPoly(P,-2.4),mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2],n1=outN(p0,p1,P),n2=outN(p1,p2,P);
+    const out=(p,n,d)=>[p[0]+n[0]*d,p[1]+n[1]*d],lerp=(a,c,t)=>[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t],deckY=gh(...out(mid,n1,4.4))+1.6,head=base-.34;
+    const i0=out(p0,n1,-2.4),i1=inner[1],i2=out(p2,n2,-2.4),L1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),L2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),a1=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]),a2=Math.atan2(p2[1]-p1[1],p2[0]-p1[0]);
+    for(const [a,c,n,id] of [[i0,i1,n1,1460],[i1,i2,n2,1470]]){const L=Math.hypot(c[0]-a[0],c[1]-a[1]),m=Math.max(2,Math.round(L/2.7));
+      for(let k=0;k<m;k++)cell(A,lerp(a,c,k/m),lerp(a,c,(k+1)/m),n,deckY,head,deckY,head-deckY,TL.GLASS,id+k,0,W1,.72);}
+    roof(A,[p0,p1,p2,i2,i1,i0],deckY,TL.ROOF,[1.25,1.24,1.22]);
+    // 물러난 자리의 천장과 끝막이
+    for(const [a,c,ang,n,L] of [[p0,p1,a1,n1,L1],[p1,p2,a2,n2,L2]])box(A,out(lerp(a,c,.5),n,-1.2),head,L+1.2,.16,2.5,ang,TL.CPX,[.62,.64,.66]);
+    box(A,out(p2,n2,-1.2),low,.3,head-low,2.5,a2,TL.ROOF,[1.2,1.2,1.18]);
+    for(const [a,c,ang,n,ts] of [[p0,p1,a1,n1,[.10,.5,.86]],[p1,p2,a2,n2,[.10,.36,.62,.88]]])for(const t of ts){const q=out(lerp(a,c,t),n,-.34),g=Math.min(deckY,gh(...q))-.5;box(A,q,g,.5,head-g,.5,ang,TL.ROOF,[1.12,1.13,1.12]);}
+    // 서쪽 밑벽과 계단 북쪽 옆은 콘크리트
+    box(A,out(lerp(p0,p1,.004),n1,1.0),low-.6,.2,deckY-low+.55,2.2,a1,TL.ROOF,[1.2,1.2,1.18]);
+    box(A,out(lerp(p1,p2,.5),n2,.02),low-.6,L2+.1,deckY-low+.6,.24,a2,TL.ROOF,[1.2,1.2,1.18]);
+    const rise=.155,tread=.34,m=Math.max(1,Math.round((deckY-gh(...out(mid,n1,4.2)))/rise)),W=L1+.05;
+    for(let k=0;k<m;k++){const top=deckY-.015-k*rise,d=.02+(k+.5)*tread,g=Math.min(...[0,1].map(t=>gh(...out(lerp(p0,p1,t),n1,d))))-.4;
+      if(top>g)box(A,out(mid,n1,d),g,W,top-g,tread+.01,a1,TL.ROOF,(k%2?[1.30,1.29,1.27]:[1.22,1.21,1.19]));}
+    window.ZoneNatsci.steps143=(x,z)=>{const u=((x-p0[0])*(p1[0]-p0[0])+(z-p0[1])*(p1[1]-p0[1]))/L1,d=(x-p0[0])*n1[0]+(z-p0[1])*n1[1];
+      if(u<.3||u>L1-.3||d<-2.3||d>m*tread)return;return deckY-(d<0?0:rise*Math.min(m,Math.floor(d/tread)+1));};}
   // 위 네 층
   const big=new Set(["2:5","3:8","5:8","4:3"]);
   walls(A,P,{Y0:base-2*FU,FH:FU,f0:()=>2,f1:levels,seed:144,bay:3.3,

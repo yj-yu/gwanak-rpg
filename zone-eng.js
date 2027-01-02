@@ -522,9 +522,9 @@ function chemicalInstituteEntry(trim,e,roofLevel){
   };
   // The pavement follows the street's crossfall instead of floating on a single plane.
   const slab=(u,d,s,t,accent)=>{const q=at(u,d),h=grade(...q)+.07;
-    return [q[0],h,q[1],0,1,0,...trimUV(TR.PAVE,(accent?.01:.26)+s*.23,.26+t*.23),.97];};
+    return [q[0],h,q[1],0,1,0,...trimUV(accent?TR.ROOF:TR.W,.2+s*.5,.2+t*.5),accent?.80:.86];};// 흰 블록에 회색 네모가 드문드문
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
-    const u=i*.50-4,d=j*.50+5.1,accent=(i*7+j*13)%23===5;
+    const u=i*.50-4,d=j*.50+5.1,accent=(i*7+j*13)%23%6===5;
     const a=slab(u,d,0,0,accent),b=slab(u+.5,d,1,0,accent),c=slab(u+.5,d+.5,1,1,accent),f=slab(u,d+.5,0,1,accent);
     if((b[2]-a[2])*(f[0]-a[0])-(b[0]-a[0])*(f[2]-a[2])>0)quad(trim,a,b,c,f);
     else quad(trim,f,c,b,a);
@@ -538,8 +538,10 @@ function chemicalInstituteEntry(trim,e,roofLevel){
   for(let y=deck+4.15;y<roofLevel-.20;y+=.92)block(0,front+.03,y,width,.028,.025,TR.ROOF,.80);
   for(const u of [-3.20,0,3.20])block(u,front+.035,deck+3.67,.027,roofLevel-deck-3.67,.025,TR.ROOF,.78);
   block(0,.82,deck-.02,width,3.00,.36,TR.DARK,.65);
-  for(const u of [-2.68,-.9,.9,2.68])block(u,1.04,deck+.21,1.68,2.30,.10,TR.TEAL,.57);
-  for(const u of [-3.64,-1.79,0,1.79,3.64])block(u,1.10,deck+.08,.085,2.77,.10,TR.SILVER,.81);
+  // 현관은 벽 폭 가득한 맑은 유리 일곱 칸에 은색 창살(로드뷰 1213023419, 2026-08)
+  for(let i=0;i<7;i++)block(-3.45+i*1.15,1.04,deck+.12,1.09,2.66,.10,TR.DARK,1.5);
+  for(let i=0;i<=7;i++)block(-4.02+i*1.15,1.10,deck+.02,.07,2.92,.10,TR.SILVER,.88);
+  for(const y of [.10,2.16])block(0,1.11,deck+y,8.1,.07,.10,TR.SILVER,.88);
   for(const u of [-.16,.16])block(u,1.21,deck+.88,.055,.47,.095,TR.SILVER);
   block(0,1.86,deck+2.97,width+.28,.53,2.50,TR.W);
   block(0,3.13,deck+2.94,width+.32,.075,.14,TR.SILVER,.79);
@@ -551,7 +553,8 @@ function chemicalInstituteEntry(trim,e,roofLevel){
     const center=vertex(0,0);
     for(let i=0;i<8;i++)tri(trim,center,rim[i],rim[(i+1)%8]);
   }
-  pane(1.64,front+.084,TR.DARK);pane(1.52,front+.10,TR.TEAL);
+  pane(1.64,front+.084,TR.SILVER);pane(1.54,front+.10,TR.DARK);
+  for(const k of [-.5,.5]){block(k,front+.131,deck+4.02,.05,2.30,.05,TR.SILVER,.5);block(0,front+.133,deck+5.14+k*1.25,2.76,.05,.05,TR.SILVER,.5);}
   block(0,front+.133,deck+4.02,.069,2.30,.055,TR.SILVER,.59);
   block(0,front+.135,deck+5.14,2.76,.055,.055,TR.SILVER,.59);
   for(const u of [-3.71,3.71])block(u,2.85,deck-.54,.23,1.03,4.65,TR.W,.92);
@@ -1324,23 +1327,28 @@ function trimPlan(P, distance){
 // 133동 도로 쪽 현관: 넓은 돌계단과 낮은 돌 난간, 기둥 둘이 받친 흰 지붕, 유리문(카카오 로드뷰 1213023175).
 // 앞길이 남쪽으로 오르막이라 계단 아랫단은 남쪽 끝에서 땅속으로 묻히고 북쪽 끝에서 모두 드러난다.
 function entrance133(F,Tm,e,flip){
-  const mid=flip?.45:.55,half=2.9/e.L,stone=[.74,.72,.69],curb=[.80,.78,.75],W=2*half*e.L;
-  const grade=(t,d)=>gh(...along(e,t,d)),floor=Math.max(...[-1,0,1].flatMap(k=>[.2,2].map(d=>grade(mid+k*half,d))))+.05;
+  // 현관은 길 쪽 벽의 남쪽 끝 가까이, 차양 폭 12m(로드뷰 1213023181, 1213023177, 2026-08)
+  const mid=flip?.29:.71,half=5.2/e.L,stone=[.74,.72,.69],curb=[.80,.78,.75],W=2*half*e.L;
+  const grade=(t,d)=>gh(...along(e,t,d)),floor=Math.max(...[-1,0,1].flatMap(k=>[.2,2].map(d=>grade(mid+k*half,d))))+.12;
   const low=Math.min(...[-1,1].map(k=>grade(mid+k*half,4.4)))-.35,rise=.165,tread=.36;
   box(Tm,along(e,mid,1.05),low,W,floor-low,2.1,e.ry,TR.W,stone);
   let front=2.1;
-  for(let i=1;i<=6;i++){const top=floor-i*rise;if(top<low+.1)break;
+  for(let i=1;i<=9;i++){const top=floor-i*rise;if(top<low+.1)break;
     box(Tm,along(e,mid,front+tread/2),low,W,top-low,tread+.01,e.ry,TR.W,stone.map(v=>v*(i%2?.95:1)));front+=tread;}
   for(const k of [-1,1]){
     const t=mid+k*(half+.2/e.L);
     for(const [d0,d1,top] of [[.05,2.1,floor+.52],[2.1,2.1+(front-2.1)/2,floor+.12],[2.1+(front-2.1)/2,front+.15,floor-.36]]){
       const base=Math.min(low,grade(t,d1)-.3);box(Tm,along(e,t,(d0+d1)/2),base,.40,Math.max(top,grade(t,d1)+.18)-base,d1-d0+.01,e.ry,TR.W,curb);}
-    roundPier(Tm,along(e,mid+k*(half-.45/e.L),1.75),floor-.02,floor+3.04,.21);
+    for(const u of [.90,.28])roundPier(Tm,along(e,mid+k*half*u,1.95),floor-.02,floor+3.04,.23);
   }
   const head=floor+3.02;
   box(Tm,along(e,mid,1.55),head,W+1.3,.40,3.1,e.ry,TR.W,1.04);
   box(Tm,along(e,mid,3.12),head+.05,W+1.34,.30,.05,e.ry,TR.SILVER,.95);
-  cladding(F,e,mid-half*.84,mid+half*.84,floor-.03,head,TL.STORE,.05,.98);
+  cladding(F,e,mid-half*.95,mid+half*.95,floor-.03,head,TL.STORE,.05,.62);
+  box(Tm,along(e,mid,1.5),head-.03,W+1.1,.04,2.9,e.ry,TR.DARK,1.3);
+  // 돌계단 위에 놓인 짙은 네모 화분
+  for(const [u,d,y] of [[-.78,2.55,1],[-.30,2.55,1],[.20,2.55,1],[.70,2.55,1],[-.55,3.65,4],[.02,3.65,4],[.52,3.65,4]]){const top=floor-y*rise;if(top<low+.3)continue;
+    box(Tm,along(e,mid+u*half,d),top-.1,.62,.62,.62,e.ry,TR.DARK,1.7);box(Tm,along(e,mid+u*half,d),top+.5,.54,.26,.54,e.ry,TR.GRASS,.8);}
 }
 function terraced133(b,S,F,Tm,P,gmin,gmax,FH){
   const e=longest(P),d=[(e.c[0]-e.a[0])/e.L,(e.c[1]-e.a[1])/e.L];
@@ -1427,7 +1435,16 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
   const bottom=Math.min(...shed.map(p=>gh(...p)))-.3;
   const shedTop=tank?base+1.53*FH:top-.83;
   walls(F,shed,{Y0:bottom,FH:shedTop-bottom,BAY:tank?4.8:5.8,f0:()=>0,f1:1,
-    tile:e=>tank?(e.L>18?TL.SLOT:TL.GREY):TL.SHED,kind:0,seed:.316});
+    tile:e=>tank?(e.L>18?-1:TL.GREY):TL.SHED,kind:0,seed:.316});
+  // 42동 수조동 긴 벽(로드뷰 1198671274, 2025-07): 5m 간격 콘크리트 기둥과 보 사이를 때 탄 짙은 붉은 벽돌이 메우고 창이 없다. 위는 벽돌 난간벽
+  if(tank)for(const e of facadeEdges(shed)){
+    if(e.L<=18)continue;
+    const n=Math.round(e.L/5),bay=e.L/n;
+    for(let i=0;i<n;i++)workshopBay(F,Tm,e,i*bay,(i+1)*bay,bottom,shedTop-.7,TL.BRICK,null,.40);
+    for(let i=0;i<=n;i++)box(Tm,along(e,i/n,.10),bottom,.46,shedTop-bottom-.65,.36,e.ry,TR.W,.84);
+    box(Tm,along(e,.5,.08),shedTop-.72,e.L+.2,.74,.34,e.ry,TR.W,.88);
+    workshopBay(F,Tm,e,0,e.L,shedTop,shedTop+.75,TL.BRICK,null,.80);
+  }
   if(!tank){
     const freeShed=facadeEdges(shed).filter(e=>!(Math.abs(split(e.a))<.05&&Math.abs(split(e.c))<.05));
     const side=freeShed.filter(e=>e.n[1]>.4).sort((a,b)=>b.L-a.L)[0];
@@ -1438,7 +1455,7 @@ function hallAndOffices(b,S,F,Tm,P,gmin,gmax,FH){
         for(const t of [-.25,0,.25])box(Tm,along(side,(i+.5)/strip+win*t/side.L,.17),Math.min(shedTop-1.6,grade+1.1),.06,.78,.065,side.ry,TR.SILVER);}
     }
   }
-  roof(Tm,shed,shedTop,TR.ROOF,.85);eaveRing(Tm,shed,.22,shedTop-.17,shedTop+.18,shedTop+.18,TR.SILVER);
+  roof(Tm,shed,shedTop,TR.ROOF,.85);eaveRing(Tm,shed,.22,shedTop+(tank?.75:-.17),shedTop+(tank?.87:.18),shedTop+(tank?.05:.18),tank?TR.W:TR.SILVER);
   b.fl=S.fl;b.ground=gmin;b.top=top+S.par;b.h=register[S.id][1];b.H=b.top-gmin;b.floorSource="서울시 건축물대장 표제부";
   if(b.labelS)b.labelS.position.y=b.top+5;
   return {fl:S.fl,office:offices.length,hall:shed.length,Y0:+base.toFixed(2),openings:F.site?.count||0};
