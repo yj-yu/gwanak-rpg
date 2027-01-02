@@ -2646,7 +2646,7 @@ function* buildOne(b,key,MF,MFd,MT,batch){
     if(key==="945"||key==="950")researchLobby(F,Tm,b,key,photoEdge,fh,nf,Y0);
     if(key==="945")ventHouse(F,Tm);
     else if(key==="900")graduateNorthCourt(F,Tm,photoEdge,Y0,fh,nf);
-    else graduateEntrance(F,Tm,b,key,photoEdge,nf,fh,Y0);
+    else if(key!=="950")graduateEntrance(F,Tm,b,key,photoEdge,nf,fh,Y0);
   }
   if(key==="933"||key==="934"){
     if(key==="933"){

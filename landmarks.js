@@ -231,6 +231,8 @@ API.profileForSteps=(a,b,width,count,ground,paving)=>{
     const h=ground(a[0]+dx*k/n,a[1]+dz*k/n);climb+=Math.abs(h-last);last=h;
   }
   const plaza=API.acroStair(a,b)?acroRows(a,length,ux,uz,half,count,ground,paving):null;
+  // 지도에 적힌 단 수가 너무 적으면(한 단이 20cm 를 넘으면) 실제 계단처럼 17cm 안팎이 되도록 나눈다. 디딤판은 24cm 아래로 줄이지 않는다.
+  const rise=Math.abs(ground(...b)-ground(...a));if(count&&rise/count>.2)count=Math.max(count,Math.min(Math.floor(length/.24),Math.ceil(rise/.17)));
   const n=plaza?.rows.length||count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
   const d=length/n,rows=plaza?.rows||[],breaks=plaza?.breaks;
   const level=(t,w)=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux);

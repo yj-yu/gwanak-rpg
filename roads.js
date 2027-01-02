@@ -1548,7 +1548,7 @@ MRK.u=null;
 /* ── 5. 아스팔트 ── */
 // Both pavement scans cover a measured 2 × 2 m patch.
 const AU=1/2;
-const RED=[1.72,.53,.47];// 붉은 미끄럼 방지 포장: 로드뷰(1213022566, 1213022760)에서 옆 아스팔트와 견준 밝기
+const RED=[1.2,.43,.38];// 붉은 미끄럼 방지 포장: 로드뷰(1213022566, 1213022760)에서 옆 아스팔트와 견준 밝기에서, 길바닥을 밝힌 만큼(road-wear.js 1.62) 낮춤
 // 아스팔트 얼룩(낮은 주파수 사인 합, 0.86~1.06): 새로 깐 곳, 바랜 곳이 섞여 보이게
 const anoise=(x,z)=>0.96+0.05*Math.sin(x*0.031+z*0.017)*Math.sin(z*0.027-x*0.011+1.3)+0.04*Math.sin(x*0.13+z*0.09)*Math.cos(z*0.11-x*0.05);
 function subtractFootprint(P,poly,clip,cutVertex){

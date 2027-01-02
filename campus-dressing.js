@@ -150,6 +150,8 @@ async function materials(){
     s.fragmentShader=DA+"uniform float uFar;varying vec3 vG;varying vec2 vQ;varying float vD;\n"+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
 { float l=floor(vG.y+.5);vec3 t=texture(gwDA,vec3(vQ,l)).rgb;vec3 t2=texture(gwDA,vec3(vQ.yx*.137+.31,l)).rgb;float m=dot(t2,vec3(.33)),k=dot(t,vec3(.33));
   diffuseColor.rgb=t*(.80+.55*smoothstep(.02,.40,m));
+  if(l>8.5)diffuseColor.rgb*=vec3(1.05,1.03,.985)*2.5;// 덧댄 아스팔트도 옆 찻길(road-wear.js)처럼 볕에 바랜 밝은 회색
+  else if(l>5.5&&l<6.5)diffuseColor.rgb*=.74;// 콘크리트 마당이 볕에서 하얗게 날아가지 않게
   float soft=step(.5,vG.z),e=vG.x;float a=mix(step(.02,e),smoothstep(.12,.62,e+(1.-e)*(k*1.6-.28)),soft);
   if(l>7.5&&l<8.5)a*=.72; // 닳은 잔디는 밑의 풀이 비친다
   diffuseColor.a*=a*(1.-smoothstep(uFar*.72,uFar,vD));if(diffuseColor.a<.02)discard;
