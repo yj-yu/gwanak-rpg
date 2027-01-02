@@ -2,6 +2,8 @@
 // Only the local route is accepted. No teleporting, frame skips or world fixture.
 // SOAK_GC=1 adds post-GC checkpoints. Leave it unset for a natural long run.
 // SOAK_MB limits V8 old space, not device RAM. SOAK_WARDROBE=1 adds fitting rooms.
+// SOAK_ROOMS=1 visits five public interiors, then returns to campus.
+// With SOAK_WARDROBE=1, it tries a different palette and cancels each time.
 // SOAK_PRESSURE=1 requests moderate and critical CDP pressure and deliberately
 // loses WebGL once. Always complete at least two more laps after restoring.
 // SOAK_ADAPT=0 keeps the stable test resolution. By default enable the three
@@ -9,6 +11,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const {chromium} = require("playwright");
+const rooms = process.env.SOAK_ROOMS === "1";
 const stress = process.env.SOAK_PRESSURE === "1";
 const adaptive = process.env.SOAK_ADAPT !== "0";
 const minutes = Number(process.env.SOAK_MIN || 45);
@@ -168,6 +171,60 @@ async function play(browser) {
       await pause(1000);
     }
   }
+  const roomList=[["62-1","gw-kwanjeong"],["62","gw-library"],["70","gw-museum"],["151","gw-moa"],["63","gw-dining"]];
+  let strides=0;
+  // waitForFunction returns a JSHandle. Return a boolean so the driver
+  // never holds the live room or its scene after exiting.
+  async function interior(){
+    stage="interior";
+    const [dong,key]=roomList[(lap-1)%roomList.length];
+    await clearCard();
+    await page.waitForFunction(()=>window.Rooms?.ready&&!!window.IndoorAccess,null,{timeout:120000});
+    await tap("#hx-more-btn",60000);
+    await page.locator('#hx-more [data-cat="explore"]').tap();
+    await page.locator('#hx-more [data-id="pk-rooms"]').tap({timeout:55000});
+    await page.locator('#cacts button[data-key="indoor-'+dong+'"]').tap({timeout:55000});
+    await page.waitForFunction(()=>window.__indoor&&Rooms.state().open&&!!Rooms.live(),null,{timeout:150000});
+    await pause(1900);
+    const info=await page.evaluate(()=>{
+      const s=Rooms.state(),r=Rooms.live(),can=document.getElementById("rooms-cv");
+      const rr=r.def?._pre?.stage?.r;
+      (window.__oldVisits??=[]).push([new WeakRef(r),new WeakRef(r.scene),new WeakRef(can),
+        rr?.domElement===can?new WeakRef(rr):null]);
+      return {room:s.room,meshes:s.meshes,draws:s.calls,at:s.avatar,can:can.width*can.height};
+    });
+    event("inside",{dong,...info,...await usage(),...await resident()});
+    assert.equal(info.room,key);assert(info.meshes>0&&info.can>1);
+    const {x,y,w}=await point("#rmStick",30000);
+    const move=(type,dy=0)=>cdp.send("Input.dispatchTouchEvent",{type,
+       touchPoints:type==="touchEnd"?[]:[{x,y:y+dy,id:3}]});
+    try{
+      await move("touchStart");
+      await move("touchMove",-Math.floor(w*.31));await pause(4500);
+    }finally{await move("touchEnd");}
+    const pos=await page.evaluate(()=>Rooms.state().avatar);
+    const dist=Math.hypot(pos.x-info.at.x,pos.z-info.at.z);
+    assert(Number.isFinite(dist));
+    if(dist>.1)strides++;
+    await tap("#rmExit");
+    await page.waitForFunction(()=>!window.__indoor&&!Rooms.live()&&!Rooms.isOpen());
+    await page.waitForFunction(()=>document.querySelector("#rooms-cv")?.width===1,null,{timeout:72000});
+    event("left-room",{key,d:+dist.toFixed(2),...await usage()});
+    healthy();
+  }
+  async function tryOutfit(){
+    await page.evaluate(()=>{
+      window.__fitSignature=()=>{const p=CampusAvatar.profile;return JSON.stringify([p.body,p.top,p.legs,p.feet,p.colors]);};
+      window.__priorFit=__fitSignature();
+    });
+    const choices=page.locator('.aw-looks .aw-palette[aria-pressed="false"]');
+    const n=await choices.count();
+    assert(n>0);
+    await choices.nth((lap-1)%n).tap();
+    await page.waitForFunction(()=>CampusAvatar.isOpen&&__priorFit!==__fitSignature(),null,{timeout:70000});
+    await pause(1500);
+    event("try-outfit",{options:n,...await usage()});
+  }
   let moved=0;
   async function walk(dir){
     await clearCard();
@@ -185,7 +242,7 @@ async function play(browser) {
     assert.ok(after.frame>before.frame && Number.isFinite(d));
     if(stress && lap>3)assert.ok(d>.2,"no touch movement after recovery");
   }
-  event("start",{browser:browser.version(),minutes,oldMB,collect,wardrobe,adaptive,stress});
+  event("start",{rooms,browser:browser.version(),minutes,oldMB,collect,wardrobe,adaptive,stress});
   const extra=adaptive?"&pace=auto&gov=1&drs=1":"";
   await page.goto(process.argv[2]+"?server=off&sw=0&title=1"+extra,{waitUntil:"commit"});
   await tap("#gm-title [data-a=new]",480000);
@@ -207,6 +264,7 @@ async function play(browser) {
     await tap("#ui-mapX");await pause(1100);
     assert.equal((await state()).mapPixels,0);
     stage="back";await walk(1);
+    if(rooms)await interior();
     stage="menu";await clearCard();await tap("#hx-menu");
     // Same transition as menu-tabs.cjs. At a slow frame rate the second row
     // can move under the coordinates sampled for the first one.
@@ -221,16 +279,23 @@ async function play(browser) {
     event("menu",await usage());
     if(wardrobe) {
       stage="wardrobe";await selectTab("char");
-      await page.locator("#gm-body .cz-open").tap();await pause(1200);
+      const fittingStart=elapsed();
+      await page.locator("#gm-body .cz-open").tap({timeout:90000});
+      event("fitting-tap",{wait:+(elapsed()-fittingStart).toFixed(1)});await pause(1200);
       await page.locator('.aw-tab[data-tab="face"]').tap({timeout:60000});
       await page.locator('.aw-tab[data-tab="look"]').tap();
+      if(rooms)await tryOutfit();
       const fit=await state();
       assert.ok(fit.wardrobeRows>0);
       event("wardrobe",{rows:fit.wardrobeRows,...await usage()});
-      await page.locator(lap%2?"#aw-x":"#aw-cancel").tap();
+      await page.locator(!rooms&&lap%2?"#aw-x":"#aw-cancel").tap();
       await page.locator("#avatar-wardrobe").waitFor({state:"hidden"});
     } else await page.locator("#gm-x").tap();
     await page.locator("#gm-x").waitFor({state:"hidden"});
+    if(rooms&&wardrobe){
+      await page.waitForFunction(()=>!CampusAvatar.isOpen&&__priorFit===__fitSignature(),null,{timeout:55000});
+      event("cancelled");
+    }
     stage="rest";await pause(6500);
     await sample("natural");
     if(collect && (lap<3 || lap%3===0))await sample("clean",true);
@@ -239,14 +304,19 @@ async function play(browser) {
       if(lap===2)await pressure("critical");
       if(lap===3)await interrupt();
     }
-  }while(elapsed()-entered<minutes*60 || (stress && lap<5));
+  }while(elapsed()-entered<minutes*60 || (rooms && lap<roomList.length) || (stress && lap<5));
   if(collect)await sample("end",true);
+  if(rooms){
+    assert(strides>0,"no room movement");
+    const refs=await page.evaluate(()=>window.__oldVisits.map(a=>a.map(w=>w?+!!w.deref():null)));
+    event("final-rooms",{strides,refs});
+  }
   assert.ok(moved>1,"no movement");
   event("complete",{sampledMeters:+moved.toFixed(2),requestedLosses,...faults});
 }
 
 (async()=>{
-  const deadline=setTimeout(()=>{event("timeout");process.exit(2);},(minutes+(stress?40:15))*60000);
+  const deadline=setTimeout(()=>{event("timeout");process.exit(2);},(minutes+(rooms?50:0)+(stress?40:15))*60000);
   deadline.unref();
   const browser=await chromium.launch({args:[
     "--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader",
