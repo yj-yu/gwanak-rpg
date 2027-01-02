@@ -1181,7 +1181,8 @@ function vetParkingWing(F,Tm,P,base,top,fh){
           return [p[0]*(1-t)+(toe[0]+8.2*s)*t,p[1]*(1-t)+(toe[1]-.68*s)*t];
         };
         surveyPaving(Tm,(u,d)=>at(u+.79*d,d),0,w,0,15.3,TR.RF);
-        surveyPaving(Tm,(u,d)=>[152.6+.371*u+.928*d,-651.8+.928*u-.371*d],0,22.8,-.6,7.35,TR.RF,.095);
+        // 오름길 어귀만 넓다. 남쪽은 찻길(survey-data 의 748번) 바로 옆이 자연석과 단풍 비탈이다(로드뷰 1212902623)
+        surveyPaving(Tm,(u,d)=>[152.6+.371*u+.928*d,-651.8+.928*u-.371*d],0,9,1,7.35,TR.RF,.095);
         for(const [u0,u1] of [[0,l],[r,w]])panel(u0,u1,bottom,soffit-bottom,0,TL.DGRb,2);
         const v=(u,d)=>{const p=ramp(u,d);return [p[0],floor(u,d),p[1],0,1,0,...trimUV(TR.LG,.5,.5),.94];};
         quad(Tm,v(l,-depth),v(r,-depth),v(r,0),v(l,0));
