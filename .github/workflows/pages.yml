@@ -27,6 +27,11 @@ jobs:
           node tests/koop-check.mjs
           node tests/i18ncheck.js
           node tools/loadsize.js
+      - name: Get the minifier (the release goes on without it if this fails)
+        continue-on-error: true
+        run: |
+          cp tools/minify.cjs "$RUNNER_TEMP/minify.cjs"
+          npm install --prefix "$RUNNER_TEMP/mini" --no-audit --no-fund esbuild@0.25.0
       - name: Leave the server code out of the site
         run: rm -rf server .github project tests tools docs suggestions app HANDOFF.md BUGS.md CLAUDE.md SAVE_FORMAT.md
       - name: Stamp file versions so browsers drop stale cached scripts after a deploy
@@ -48,6 +53,11 @@ jobs:
           # 서비스 워커 캐시 이름도 같은 값으로: 배포마다 새 워커가 깔리고 옛 버전 캐시를 지운다(sw.js 맨 위 BUILD)
           sed -i "s/^const BUILD = \"dev\";/const BUILD = \"$V\";/" sw.js
           grep -c "const BUILD = \"$V\"" sw.js
+      - name: Strip comments and spacing from the published copy
+        run: |
+          node "$RUNNER_TEMP/minify.cjs" . "$RUNNER_TEMP/mini"
+          node --check sw.js
+          node --check roads.js
       - uses: actions/configure-pages@v5
       - id: artifact
         name: Name this build artifact
