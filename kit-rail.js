@@ -249,8 +249,8 @@ const yAt=(f,s,o)=>{const m=s.y.length-1,p=Math.max(0,Math.min(1,.5+o/f.W))*m,i=
 function treads(f){
   const id=f.tag==="wood"?"step-deck":/concrete|asphalt/.test(f.tag)||!f.stone?"step-conc":"step-granite",th=Math.atan2(-f.ux,-f.uz)/2,s=Math.sin(th),c=Math.cos(th),w=id==="step-granite"?1.2:2.4;
   for(let k=0;k<f.steps.length;k+=6){const part=f.steps.slice(k,k+6),m=part[part.length>>1],[x,z]=pt(f,(m.t0+m.t1)/2,0);
-    near(x,z,b=>{for(const q of part){if(q.r<.03)continue;const n=q.y.length-1,D=q.t1-q.t0,rise=Math.min(.62,q.r);/* 챌면은 아랫단까지 내려온다(짧으면 밑판이 검게 드러난다) */
-      for(let j=0;j<n;j++){const l=f.W*j/n-f.W/2,cells=Math.max(1,Math.round(f.W/n/w));for(let i=0;i<cells;i++){const o0=l+f.W/n*i/cells,o1=l+f.W/n*(i+1)/cells,y0=yAt(f,q,o0),y1=yAt(f,q,o1),L=Math.hypot(o1-o0,y1-y0),g=Math.atan2(y1-y0,o1-o0)/2,p=pt(f,(q.t0+q.t1)/2,(o0+o1)/2),e=hash(p[0]*5,p[1]*5);
+    near(x,z,b=>{for(const q of part){if(q.r<.03)continue;const n=q.y.length-1,D=q.t1-q.t0+.012,rise=Math.min(.62,q.r);/* 챌면은 아랫단까지 내려온다(짧으면 밑판이 검게 드러난다) */
+      for(let j=0;j<n;j++){const l=f.W*j/n-f.W/2,cells=Math.max(1,Math.round(f.W/n/w));for(let i=0;i<cells;i++){const o0=l+f.W/n*i/cells,o1=l+f.W/n*(i+1)/cells,y0=yAt(f,q,o0),y1=yAt(f,q,o1),L=Math.hypot(o1-o0,y1-y0),g=Math.atan2(y1-y0,o1-o0)/2,p=pt(f,(q.t0+q.t1)/2-.006,(o0+o1)/2),e=hash(p[0]*5,p[1]*5);
         b.put(id,p[0],(y0+y1)/2-rise+.007,p[1],{q:[s*Math.sin(g),s*Math.cos(g),c*Math.sin(g),c*Math.cos(g)],size:[L,rise,D],c:id==="step-deck"?0x7a5442:undefined,wall:true,age:.2+e*.4,far:NEAR});}}}});}
   cnt("treads",f.steps.length);}
 // 답사로 적은 계단(campus-dressing.js): 가까이서 보이는 디딤판과 양옆 난간

@@ -173,7 +173,7 @@ function site(id,name,pads){const s={id,name,pads,ground:visibleGround,parts:[],
   s.g.name="sports-"+id;s.g.add(s.det);root.add(s.g);SITES.push(s);return s;}
 /* 로컬에서 만든 목록을 틀 행렬로 세계 좌표로 옮겨 묶음 목록에 넣는다 */
 function emit(F,dst,list){for(const g of list){g.applyMatrix4(F.M);dst.push(g);}}
-const COL={apron:"#3d6b55",bbCourt:"#2f6f8f",bbKey:"#b45a3c",hardG:"#3f7d5a",hardB:"#2f6a92",turf:"#4f9640",turfD:"#468a38",track:"#b4533d",white:"#f4f4ef",
+const COL={apron:"#3d6b55",bbCourt:"#2f6f8f",bbKey:"#b45a3c",hardG:"#3f7d5a",hardB:"#2f6a92",turf:"#4b7548",turfD:"#446b42",track:"#b4533d",white:"#f4f4ef",
   steel:"#b9c0c6",dark:"#2c3136",post:"#3f464d",conc:"#bdb8ae",concD:"#a29d93",dirt:"#b88a5a",dirtD:"#a57a4c",seatB:"#2e6db0",seatO:"#e08a2c",wood:"#9b6b43"};
 
 /* 조명탑: 로컬 (u,v)에 높이 H, 머리는 (tu,tv) 쪽을 봄 */

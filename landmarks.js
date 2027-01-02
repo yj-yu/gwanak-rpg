@@ -222,6 +222,20 @@ API.acroStair=(a,b)=>ACRO_FLIGHTS.some(([p,q])=>
   (Math.hypot(a[0]-p[0],a[1]-p[1])<.5&&Math.hypot(b[0]-q[0],b[1]-q[1])<.5)||
   (Math.hypot(a[0]-q[0],a[1]-q[1])<.5&&Math.hypot(b[0]-p[0],b[1]-p[1])<.5));
 API.acroWidth=(a,b)=>API.acroStair(a,b)?ACRO_WIDTH:null;
+// 땅을 덮는 가장 낮은 고른 비탈. 이미 완만한 계단이면 null(땅을 따라간다)
+function evenFlight(a,length,ux,uz,half,ground){
+  const m=Math.max(4,Math.ceil(length/.3)),st=length/m,h=new Float64Array(m+1);let steep=0;
+  for(let i=0;i<=m;i++){const t=i*st;h[i]=Math.max(...[-half,0,half].map(w=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux)));if(i>2)steep=Math.max(steep,Math.abs(h[i]-h[i-3])/(3*st));}
+  if(steep<=.62)return null;
+  // 낮은 쪽 끝에서 땅에 닿으려면 필요한 기울기
+  const low=h[0]<h[m]?0:m;let s=.62;
+  for(let i=0;i<=m;i++){const far=Math.abs(i-low)*st;if(far>.5)s=Math.max(s,(h[i]-h[low])/far);}
+  if(s>=steep*.97)return null;
+  for(let i=1;i<=m;i++)h[i]=Math.max(h[i],h[i-1]-s*st);
+  for(let i=m-1;i>=0;i--)h[i]=Math.max(h[i],h[i+1]-s*st);
+  API.evenFlights=(API.evenFlights||0)+1;
+  return {n:Math.ceil(length/Math.max(.24,Math.min(.3,.17/s))),at:t=>{const p=Math.max(0,Math.min(m,t/st)),i=Math.min(m-1,Math.floor(p));return h[i]+(h[i+1]-h[i])*(p-i);}};
+}
 API.profileForSteps=(a,b,width,count,ground,paving)=>{
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,half=width/2;
   // The DEM does not resolve each riser. Use the mapped count when present, otherwise
@@ -233,10 +247,13 @@ API.profileForSteps=(a,b,width,count,ground,paving)=>{
   const plaza=API.acroStair(a,b)?acroRows(a,length,ux,uz,half,count,ground,paving):null;
   // 지도에 적힌 단 수가 너무 적으면(한 단이 20cm 를 넘으면) 실제 계단처럼 17cm 안팎이 되도록 나눈다. 디딤판은 24cm 아래로 줄이지 않는다.
   const rise=Math.abs(ground(...b)-ground(...a));if(count&&rise/count>.2)count=Math.max(count,Math.min(Math.floor(length/.24),Math.ceil(rise/.17)));
-  const n=plaza?.rows.length||count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
+  // 비탈이 한곳에서 급히 꺼지면 단이 땅을 그대로 따라가지 않고, 윗마당 끝에서부터 고른 기울기(되도록 32도 안)로 내려간다.
+  const even=plaza||length<2?null:evenFlight(a,length,ux,uz,half,ground);
+  const n=even?Math.max(count||0,even.n):plaza?.rows.length||count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
   const d=length/n,rows=plaza?.rows||[],breaks=plaza?.breaks;
   const level=(t,w)=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux);
-  if(!plaza)for(let k=0;k<n;k++){
+  if(even)for(let k=0;k<n;k++){const y=Math.max(even.at(k*d),even.at((k+1)*d))+.025;rows.push([y,y,y]);}
+  else if(!plaza)for(let k=0;k<n;k++){
     const lo=k*d,hi=(k+1)*d;
     rows.push([-half,0,half].map(w=>Math.max(level(lo,w),level((lo+hi)/2,w),level(hi,w))+.025));
   }
