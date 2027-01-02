@@ -226,11 +226,12 @@ API.acroWidth=(a,b)=>API.acroStair(a,b)?ACRO_WIDTH:null;
 function evenFlight(a,length,ux,uz,half,ground){
   const m=Math.max(4,Math.ceil(length/.3)),st=length/m,h=new Float64Array(m+1);let steep=0;
   for(let i=0;i<=m;i++){const t=i*st;h[i]=Math.max(...[-half,0,half].map(w=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux)));if(i>2)steep=Math.max(steep,Math.abs(h[i]-h[i-3])/(3*st));}
-  if(steep<=.62)return null;
+  const fine=Math.ceil(length/Math.max(.24,.17/Math.max(.01,steep)));// 가장 급한 곳에서도 한 단이 17cm 안팎
+  if(steep<=.62)return steep>.2?{n:fine}:null;
   // 낮은 쪽 끝에서 땅에 닿으려면 필요한 기울기
   const low=h[0]<h[m]?0:m;let s=.62;
   for(let i=0;i<=m;i++){const far=Math.abs(i-low)*st;if(far>.5)s=Math.max(s,(h[i]-h[low])/far);}
-  if(s>=steep*.97)return null;
+  if(s>=steep*.97)return {n:fine};
   for(let i=1;i<=m;i++)h[i]=Math.max(h[i],h[i-1]-s*st);
   for(let i=m-1;i>=0;i--)h[i]=Math.max(h[i],h[i+1]-s*st);
   API.evenFlights=(API.evenFlights||0)+1;
@@ -249,10 +250,10 @@ API.profileForSteps=(a,b,width,count,ground,paving)=>{
   const rise=Math.abs(ground(...b)-ground(...a));if(count&&rise/count>.2)count=Math.max(count,Math.min(Math.floor(length/.24),Math.ceil(rise/.17)));
   // 비탈이 한곳에서 급히 꺼지면 단이 땅을 그대로 따라가지 않고, 윗마당 끝에서부터 고른 기울기(되도록 32도 안)로 내려간다.
   const even=plaza||length<2?null:evenFlight(a,length,ux,uz,half,ground);
-  const n=even?Math.max(count||0,even.n):plaza?.rows.length||count||Math.max(2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
+  const n=even?.at?Math.max(count||0,even.n):plaza?.rows.length||count||Math.max(even?.n||0,2,Math.min(Math.ceil(length/.28),Math.max(Math.ceil(length/1.3),Math.round(climb/.15))));
   const d=length/n,rows=plaza?.rows||[],breaks=plaza?.breaks;
   const level=(t,w)=>ground(a[0]+t*ux-w*uz,a[1]+t*uz+w*ux);
-  if(even)for(let k=0;k<n;k++){const y=Math.max(even.at(k*d),even.at((k+1)*d))+.025;rows.push([y,y,y]);}
+  if(even?.at)for(let k=0;k<n;k++){const y=Math.max(even.at(k*d),even.at((k+1)*d))+.025;rows.push([y,y,y]);}
   else if(!plaza)for(let k=0;k<n;k++){
     const lo=k*d,hi=(k+1)*d;
     rows.push([-half,0,half].map(w=>Math.max(level(lo,w),level((lo+hi)/2,w),level(hi,w))+.025));
@@ -1568,7 +1569,7 @@ const STEP_CH=new Map();let stepCount=0;
           for(let j=0;j<div;j++){
             const l=W*j/div-profile.half,r=W*(j+1)/div-profile.half;
             const prev=profile.rows[Math.max(0,k-1)];
-            quad([point(lo,l,h[j]),point(lo,r,h[j+1]),point(lip,r,h[j+1]),point(lip,l,h[j])],[0,1,0],nose);
+            quad([point(lo,l,h[j]),point(lo,r,h[j+1]),point(lip,r,h[j+1]),point(lip,l,h[j])],[0,1,0],k&&Math.abs(h[j]-prev[j])<.03?surface:nose);
             quad([point(lip,l,h[j]),point(lip,r,h[j+1]),point(hi,r,h[j+1]),point(hi,l,h[j])],[0,1,0],surface);
             if(k){const face=[point(lo,l,prev[j]),point(lo,r,prev[j+1]),point(lo,r,h[j+1]),point(lo,l,h[j])];
               const up=h[j]+h[j+1]>=prev[j]+prev[j+1];quad(up?face:face.reverse(),up?[-ux,0,-uz]:[ux,0,uz],stone?cFace:cR,k);}
