@@ -1477,7 +1477,8 @@ function* build(){
       for(let k=0;k<=n;k++)box(A,[p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n],g0+(k%2?.08:.0),.035,k%2?.62:1.0,.035,Math.atan2(q[1]-p[1],q[0]-p[0]),TL.WHITE,[.8,.81,.8]);};
     line(at(3.65,2.9),at(10.15,2.9));line(at(3.65,.1),at(3.65,2.9));line(at(10.15,.1),at(10.15,2.9));
     sign(A,"66",at(L-1.5,.05),F.n,top-.55,.85);
-    useMesh(wing,toGeo(A),MAT);meshes.push(wing.mesh);tris+=A.indices.length/3;
+    const wingGeo=yield* toGeo(A);
+    useMesh(wing,wingGeo,MAT);meshes.push(wing.mesh);tris+=wingGeo.index.count/3;
     wing.fl=nf;wing.ground=r.gmin;wing.top=top+1.1;wing.h=nf*FH+1.1;wing.H=wing.top-r.gmin;if(wing.labelS)wing.labelS.position.y=wing.top+4;
     API.stats.rotcWing={Y:+Y.toFixed(1),top:+wing.top.toFixed(1),windows:A.openings};
   }

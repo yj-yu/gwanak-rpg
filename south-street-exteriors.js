@@ -414,7 +414,6 @@ function details(F,Tm,b,key,P,y,top){
     "85":[[212,-596,5.9,4.8],[198,-603,7,4.1],[223,-580,5.7,3.9]],
     "86":[[165,-746,5.4,4.3],[176,-736,5.9,4.9],[183,-730,5.0,4.0]],
     "101":[[-70,-160,5.8,4.3],[-62,-153,6.7,4.8],[-83,-146,5.3,4.6]],
-    "121":[[584,-544,5.2,3.8],[586,-540,4.3,3.4],[578,-552,5.8,4.3],[591,-528,4.5,3.8]],
     "125-2":[[795,-637,4.1,2.9],[814,-607,4.7,3.1],[824,-613,5.6,4.8]],
     "137":[[184,-510,6.2,4],[192,-515,7.0,4.6],[185,-524,3.7,3.5]]
   };
@@ -424,15 +423,7 @@ function details(F,Tm,b,key,P,y,top){
       .map(([x,z,height,width],i)=>({x,z,y:gh(x,z)-.06,height,width,yaw:i*2.2,color:0xa4b692}));
     if(positions.length){const grove=WoodlandTrees.instances("broad",positions);grove.name="street-garden-"+key;b.mesh.add(grove);}
   }
-  if(key==="121"){
-    // White roadside boundary and square piers. Leave the break at the driveway.
-    const pts=[[582.1,-550.8],[587.5,-541.0],[591.7,-532.8],[597.3,-522.5]];
-    for(const [i,j] of [[0,1],[2,3]]){
-      const a=pts[i],c=pts[j],w=Math.hypot(c[0]-a[0],c[1]-a[1]),n=[(c[1]-a[1])/w,(a[0]-c[0])/w],side=streetFacade(F,Tm,a,c,n);
-      for(let k=0;k<4;k++){const l=w*k/4,r=w*(k+1)/4,base=gh(...side.at((l+r)/2))-.16;side.slab(l,r,-.15,.15,base,1.49,TR.W);}
-      const q=pts[i===0?j:i];boxT(Tm,q,gh(...q)-.12,.58,1.85,.58,0,TR.LG);
-    }
-  }else if(key==="102"){
+  if(key==="102"){
     const s=facade(F,Tm,P,[.52,-.85]),w=s.w,span=Math.min(14,w*.60);
     for(const u of [w/2-span*.44,w/2+span*.44])s.slab(u-.13,u+.13,3.08,3.39,y-.12,3.35,TR.LG);
   }else if(key==="125-1"){
@@ -1778,8 +1769,8 @@ function* staffApartments(F,Tm,P,minGround,S){
   for(let i=0;i<=columns;i++)for(const v of [-1,0,1,2,3.15])
     threshold=Math.max(threshold,gh(...at(i*columnsWidth,v)));
   const base=threshold+.08;
-  // The paired white sashes in 127 share the same brick surround.
-  const roomTile=window.CampusFacades60?.wallTile("127",TL.RED,TL)??TL.RED;
+  // 2026년 7월 로드뷰(1212805664): 짙은 벽돌, 층마다 흰 띠, 흰 창틀의 넓은 창, 동마다 앞을 보는 박공
+  const room={width:.60,sill:.95,head:2.42,glass:GLASS_START+1,verticals:[.34,.67],horizontals:[],trim:TR.W};
   const highest=base+S.fl*fh;
   let count=0;
   for(let k=0;k<3;k++){
@@ -1788,7 +1779,7 @@ function* staffApartments(F,Tm,P,minGround,S){
     for(let i=0;i<4;i++){
       yield;
       const a=pts[i],c=pts[(i+1)%4],n=outN(a,c,pts);
-      const {w:span,at:point,panel,slab,rail}=streetFacade(F,Tm,a,c,n);
+      const face=streetFacade(F,Tm,a,c,n),{w:span,at:point,panel,slab,rail}=face;
       const frontFace=i===0,rear=i===2,neighbor=i===1?k+1:i===3?k-1:-1;
       if(i===0||i===2||neighbor<0||neighbor>=3)
         panel(0,span,minGround-.4,base-minGround+.4,0,TL.STNb,Math.max(1,Math.round(span/3.6)));
@@ -1805,7 +1796,7 @@ function* staffApartments(F,Tm,P,minGround,S){
           panel(0,span,y,fh,0,TL.DRKb,bays);count+=bays;
         }else if(rear){
           const bays=Math.max(2,Math.round(span/3.45));
-          panel(0,span,y,fh,0,roomTile,bays);count+=bays;
+          policyWindows(F,Tm,face,n,0,span,y,fh,bays,TL.DRKb,room);count+=bays;
         }else{
           const bays=k===1?6:4,bay=span/bays;count+=bays;
           for(let j=0;j<bays;j++){
@@ -1821,7 +1812,7 @@ function* staffApartments(F,Tm,P,minGround,S){
                 panel(a,b,y,fh,-.95,TL.STO);
                 slab(a,a+.16,-1,.03,y,fh,TR.BE);slab(b-.16,b,-1,.03,y,fh,TR.BE);
                 slab(a,b,-1,.12,y+fh-.28,.28,TR.BE);
-              }else panel(a,b,y,fh,0,roomTile);
+              }else policyWindows(F,Tm,face,n,a,b,y,fh,1,TL.DRKb,room);
               continue;
             }
             const depth=1.08;
@@ -1836,10 +1827,20 @@ function* staffApartments(F,Tm,P,minGround,S){
             if(f===nf-1)slab(a-.15,b+.15,-.04,depth+.21,top-.12,.20,TR.BE);
           }
         }
-        slab(0,span,-.045,.055,y-.025,.095,TR.LG);
+        slab(0,span,-.045,.075,y-.08,.17,TR.W);
       }
     }
-    hipRoof(Tm,pts,top,.28,Math.min(4.1,(r-l)*.30),.88,TR.BR);
+    // 앞을 보는 낮은 박공: 처마는 양옆, 용마루는 앞뒤로
+    const rise=Math.min(2.6,(r-l)*.17),m=(l+r)/2,o=.45,N=[-.35399,-.93525],U=[.93525,-.35399],k1=rise/((r-l)/2),L=Math.hypot(1,k1);
+    const v=(q,y,n,t,c)=>[q[0],y,q[1],...n,...trimUV(t,.5,.5),c];
+    for(const side of [-1,1]){
+      const e=side<0?l-o:r+o,drop=top-o*k1,nn=[U[0]*side*k1/L,1/L,U[1]*side*k1/L],R=[at(e,front-o),at(m,front-o),at(m,d+o),at(e,d+o)],Y=[drop,top+rise,top+rise,drop];
+      quad(Tm,...R.map((q,i)=>v(q,Y[i]+.12,nn,TR.DG,.95)));quad(Tm,...R.map((q,i)=>v(q,Y[i]-.02,[0,-1,0],TR.DG,.5)).reverse());
+      for(const [z,s] of [[front-o,1],[d+o,-1]]){// 박공 끝의 흰 띠
+        const f=[at(e,z),at(m,z),at(m,z),at(e,z)],h=[drop-.12,top+rise-.12,top+rise+.13,drop+.13];quad(Tm,...f.map((q,i)=>v(q,h[i],[N[0]*s,0,N[1]*s],TR.W,1)));
+      }
+    }
+    for(const [z,s] of [[front,1],[d,-1]])tri(Tm,...[[l,top],[r,top],[m,top+rise]].map(([u,y])=>v(at(u,z),y,[N[0]*s,0,N[1]*s],TR.BR,1)));
   }
   yield;
   // A raised threshold meets a short paved approach to the parking lane. Sample
@@ -1933,7 +1934,35 @@ SPEC["98"].exterior=environmentalSafetyHall;
 function samsungLab(F,Tm,P,base,S){
   const {at,rect,w,d,ry}=facilityFrame(P,[.736474,-.676465],[.676465,.736474]);
   const fh=S.fh,deck=base+4*fh,top=base+S.fl*fh;
-  let count=walls(F,P,base,0,4,fh,()=>TL.SAMSUNG_GLASS,{bay:5.5});
+  let count=0;
+  // 아래 두 층(2026년 7월 로드뷰 1212805556): 초록 유리 사이의 주황 기둥과 회색 비늘살, 그 위 넓은 테라코타 판 띠와 파란 유리 틈, 남색 현관 차양.
+  // 땅이 13m 오르므로 8.6m 토막마다 땅에 닿는 층을 골라 층 높이 단위로 올린다
+  const tone=(rgb,draw)=>{const start=Tm.c.length;draw();for(let j=start;j<Tm.c.length;j+=3)for(let c=0;c<3;c++)Tm.c[j+c]*=rgb[c];};
+  const AMBER=[.80,.43,.18],CLAY=[.70,.27,.115],NAVY=[.035,.075,.32];
+  for(let i=0;i<P.length;i++){
+    const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),len=s.w,seg=Math.max(1,Math.round(len/8.6));
+    const level=u=>Math.max(0,Math.min(2,Math.round((gh(...s.at(u,1.6))-base)/fh-.12)));
+    for(let k=0;k<seg;k++){
+      const l=len*k/seg,r=len*(k+1)/seg,g=level((l+r)/2),y=base+g*fh,m=Math.max(1,Math.round((r-l)/2.64)),step=(r-l)/m;count+=m*4;
+      s.panel(l,r,base-1.2,y-base+1.2,0,TL.STNb,m);
+      s.panel(l,r,y,2*fh,-.05,GLASS_START+1,m);
+      for(let f=g+2;f<4;f++)s.panel(l,r,base+f*fh,fh,0,TL.SAMSUNG_GLASS,2);
+      tone(AMBER,()=>{for(let q=0;q<m;q++)s.slab(l+q*step,l+q*step+.27,-.06,.08,y,fh+.1,TR.W);});
+      for(let q=0;q<m;q++){
+        s.slab(l+(q+.5)*step,l+(q+.5)*step+.18,-.06,.05,y,fh+.1,TR.LG);
+        if((q+k)%2)for(const lo of [.2,2.65])for(let t=0;t<7;t++)s.slab(l+(q+.5)*step+.2,l+(q+1)*step-.02,-.05,.02,y+lo+t*.31,.17,TR.LG);
+      }
+      for(const h of [0,2.45,fh+.02])s.slab(l,r,-.06,.06,y+h,.14,TR.LG);
+      s.panel(l,r,y+fh+.95,2.8,-.02,GLASS_START+2,m);
+      tone(CLAY,()=>s.slab(l+.42,r-.42,-.06,.12,y+fh+.95,2.8,TR.W));
+      s.slab(l,r,-.05,.07,y+2*fh-.1,.14,TR.LG);
+    }
+    if(n[0]*.671+n[1]*.742>.9&&len>60){// 현관: 남색 차양과 테라코타 덩어리
+      const near=s.at(0)[0]<s.at(len)[0],U=t=>near?t:len-t,L=Math.min(U(57),U(72)),R=Math.max(U(57),U(72)),l=Math.min(U(72),U(80)),r=Math.max(U(72),U(80)),y=gh(...s.at((L+R)/2,3.2));
+      tone(NAVY,()=>s.slab(L,R,0,6.4,y+5.0,.75,TR.W));for(const u of [L+.9,R-.9])s.slab(u-.16,u+.16,5.5,5.82,y-1.2,6.3,TR.LG);
+      tone(CLAY,()=>s.slab(l,r,.1,3.6,y+3.6,8.6,TR.W));
+    }
+  }
   flat(Tm,P,deck+.04,TR.RF);
   ring(Tm,P,.12,deck-.12,deck+.30,TR.LG);
   const southwest=rect(.012*w,.374*d,.427*w,.971*d);
@@ -1989,24 +2018,36 @@ function samsungLab(F,Tm,P,base,S){
   return {top:top+1.92,count};
 }
 SPEC["944"].exterior=samsungLab;
+// 2026년 7월 로드뷰(1212805746): 밖으로 내민 청회색 금속 처마 띠, 길 쪽(북)은 큰 유리와 짙은 나무벽, 서쪽은 유리 가게 앞. 동쪽과 남쪽은 보이지 않아 흰 벽 그대로
 function hoamOffice(F,Tm,P,ground,S){
-  const street=edgeFacing(P,[-1,-.12]),top=ground+S.registeredHeight;
+  const top=ground+S.registeredHeight,eave=ground+2.62,Q=offsetRaw(P,-.95);
   let count=0;
   for(let i=0;i<P.length;i++){
-    const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w;
+    const j=(i+1)%P.length,a=P[i],c=P[j],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,north=n[1]<-.8,west=n[0]<-.8;
     s.panel(0,w,ground-.55,.59,0,TL.STNb);
-    if(i===street.i){
-      const door=w*.47,end=w*.70;
-      policyWindows(F,Tm,s,n,0,door,ground,2.91,2,TL.WHITE_END,{width:.87,sill:.32,head:2.53,glass:GLASS_START+1});
-      s.panel(door,end,ground,2.91,-.40,TL.STO,2);
-      policyWindows(F,Tm,s,n,end,w,ground,2.91,1,TL.WHITE_END,{width:.71,sill:.78,head:2.44});
-      s.slab(0,w,-.03,1.13,top-.47,.47,TR.LG);
+    // t 는 북서쪽 모서리에서 잰 거리
+    const far=s.at(0),near=s.at(w),flip=north?far[0]>near[0]:far[1]>near[1],span=(p,q)=>flip?[w-q,w-p]:[p,q];
+    if(north||west){
+      const glass=north?[[.35,3.25,2]]:[[.35,1.75,1],[2.0,w-.35,Math.round((w-2.4)/2.3)]];
+      s.panel(0,w,ground,eave-ground,0,TL.STNb,2);
+      for(const [p,q,cells] of glass){
+        const [l,r]=span(p,q);s.panel(l,r,ground+.10,2.42,.04,GLASS_START+1,cells);count+=cells;
+        for(let k=0;k<=cells;k++){const u=l+(r-l)*k/cells;s.slab(u-.045,u+.045,.02,.13,ground+.06,2.5,TR.LG);}
+        for(const h of [.06,1.02,2.46])s.slab(l,r,.02,.12,ground+h,.08,TR.LG);
+      }
+      if(north){// 짙은 갈색 나무 판벽
+        const [l,r]=span(3.45,w-.05);s.slab(l,r,.01,.09,ground+.04,eave-ground-.04,TR.BR,.8);
+        for(let u=l+.12;u<r-.05;u+=.24)s.slab(u-.02,u+.02,.085,.11,ground+.06,eave-ground-.08,TR.SO,.62);
+      }
     }else if(w<8)s.panel(0,w,ground,2.95,0,TL.WHITE_END,3);
-    else policyWindows(F,Tm,s,n,0,w,ground,2.95,3,TL.WHITE_END,{width:.57,sill:1.08,head:2.46});
-    s.panel(0,w,ground+2.91,top-ground-2.91,0,TL.MTLb,Math.ceil(w/1.4));count+=3;
+    else{policyWindows(F,Tm,s,n,0,w,ground,2.95,3,TL.WHITE_END,{width:.57,sill:1.08,head:2.46});count+=3;}
+    // 세로 이음이 있는 금속 처마 띠
+    const f=streetFacade(F,Tm,Q[i],Q[j],n),yaw=Math.atan2(Q[j][1]-Q[i][1],Q[j][0]-Q[i][0]),ribs=Math.round(f.w/.48);
+    boxT(Tm,f.at(f.w/2,-.05),eave,f.w,top+.02-eave,.10,yaw,TR.LG,.80);
+    for(let k=0;k<=ribs;k++)f.slab(f.w*k/ribs-.014,f.w*k/ribs+.014,-.01,.03,eave+.02,top-eave-.04,TR.LG);
   }
-  flat(Tm,P,top,TR.RF);ring(Tm,P,.14,top-.16,top,TR.LG);
-  return {top,count};
+  flat(Tm,Q,eave+.01,TR.LG,.72,[],true);flat(Tm,Q,top,TR.RF);ring(Tm,Q,.04,top-.03,top+.07,TR.LG);
+  return {top:top+.07,count};
 }
 SPEC["127-1"].exterior=hoamOffice;
 return {details,environmentDeck,geneticsAnnex:staged(geneticsAnnex)};

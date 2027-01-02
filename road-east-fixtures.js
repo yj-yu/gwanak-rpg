@@ -58,11 +58,37 @@
       const h=surface(x,z)+.245;
       beam([x-.285,h,z+.059],[x+.285,h,z-.059],.49,.57,0xb9b7b0);
     }
+    // 낙성대 쪽 후문 요금소(카카오 로드뷰 2025년 7월): 가운데 초소 섬과 양옆 차단기 섬. al 은 길을 따라 남쪽, ac 는 가운데에서 동쪽(m)
+    {
+      const at=(al,ac)=>[616.2+.18*al+.984*ac,-262+.984*al-.18*ac],Y=0xd9a916,K=0x2a2c2e,W=0xe6e7e4;
+      const box=(p,q,ac,y,h,w,c)=>{const [x,z]=at(p,ac),[u,v]=at(q,ac);beam([x,surface(x,z)+y,z],[u,surface(u,v)+y,v],h,w,c);};// 길 비탈을 따라 눕는 상자
+      const post=(al,ac,y0,y1,w,c)=>{const [x,z]=at(al,ac),h=surface(x,z);beam([x,h+y0,z],[x,h+y1,z],w,w,c);};
+      const island=(p,q,ac,w)=>{box(p,q,ac,.09,.2,w-.2,0xa3a199);
+        for(let k=0,a=p;a<q-.01;k++,a+=.55)for(const s of [-1,1])box(a,Math.min(q,a+.55),ac+s*(w/2-.07),.11,.25,.14,k%2?K:Y);
+        for(const a of [p,q]){const n=Math.max(1,Math.round(w/.4));for(let k=0;k<n;k++)box(a-.09,a+.09,ac-w/2+w*(k+.5)/n,.11,.25,w/n,k%2?K:Y);}};
+      const barrier=(al,ac,s)=>{post(al,ac,.2,1.2,.36,W);post(al,ac,1.2,1.3,.4,K);// 차단기 몸통과 세워 둔 막대
+        const [x,z]=at(al,ac),h=surface(x,z),P=t=>[x+.984*s*t*.34,h+1.05+t*2.9,z-.18*s*t*.34];for(let k=0;k<6;k++)beam(P(k/6),P((k+1)/6),.07,.09,k%2?0xb4402f:0xf1f0ea);};
+      island(0,8.6,0,1.4);island(-1.6,10,3.42,.5);island(.2,11.2,-3.42,.5);
+      // 초소: 흰 몸통, 어두운 창 띠, 회색 지붕, 파란 전광판
+      const base=Math.max(surface(...at(2.6,0)),surface(...at(5,0))),room=(p,q,y,h,w,c)=>{const [x,z]=at(p,0),[u,v]=at(q,0);beam([x,base+y,z],[u,base+y,v],h,w,c);};
+      room(2.6,5,.65,1.05,1.24,W);room(2.68,4.92,1.62,.9,1.14,0x2b3338);room(2.6,5,2.2,.3,1.24,W);room(2.35,5.25,2.4,.1,1.5,0x9aa0a2);
+      for(const [p,q] of [[2.6,2.72],[4.88,5]])for(const s of [-1,1]){const a=at(p,s*.57),b=at(q,s*.57);beam([a[0],base+1.62,a[1]],[b[0],base+1.62,b[1]],.9,.11,W);}
+      room(2.4,2.56,2.68,.42,1.46,0x27397c);room(2.37,2.4,2.68,.22,1.2,0x8fb0e8);
+      // 섬 앞쪽: 요금 계산기, 카메라 기둥, 파란 안내판
+      post(1.7,.14,.2,1.55,.46,W);post(1.46,.14,.95,1.4,.3,K);post(.95,-.42,.2,2.05,.13,K);box(.3,.35,-.3,.62,.8,.66,0x2e6094);
+      post(.7,-3.42,.2,2.0,.14,K);barrier(2.3,-3.42,-1);post(5.4,-3.42,.2,1.15,.26,W);post(8.4,-3.42,.2,1.3,.26,W);
+      post(-.5,3.42,.2,1.35,.28,W);box(1.0,1.1,3.42,1.15,1.9,.42,0x27365a);barrier(2.9,3.42,1);post(6.2,3.42,.2,1.25,.26,W);
+      barrier(6.4,.36,1);barrier(6.4,-.36,-1);
+    }
     // Two distinct signed boarding bays: the blue outline is at the residence
     // junction, and the rear gate uses a white closed box beside its bus stop.
     const stops=[
       {x:502.97,z:132.14,dx:-.4099,dz:-.9122,width:2.72,tint:[.24,.58,.70]},
-      {x:599.57,z:-340.60,dx:.0696,dz:.9976,width:2.75,tint:[.84,.83,.79]}
+      {x:599.57,z:-340.60,dx:.0696,dz:.9976,width:2.75,tint:[.84,.83,.79]},
+      {x:604.3,z:-547,dx:.0697,dz:-.9976,width:2.75,tint:[.84,.83,.79],plain:true},// 가족생활동 북행: 흰 칸만
+      // 대학원생활관 양쪽 정류장의 파란 칸(1212805079, 1212805091)
+      {x:565.5,z:-46.7,dx:.6278,dz:-.7784,width:2.72,tint:[.24,.58,.70]},
+      {x:512.3,z:2.0,dx:-.6156,dz:.7880,width:2.72,tint:[.24,.58,.70]}
     ];
     const at=(s,along,across)=>[s.x+along*s.dx-across*s.dz,s.z+along*s.dz+across*s.dx];
     const paint=new T.MeshLambertMaterial({color:0xffffff,vertexColors:true,
@@ -118,7 +144,7 @@
     const letters=new T.MeshLambertMaterial({map:lettering,transparent:true,alphaTest:.12,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});
     roads.addRoadDetailMesh("east-boarding-text",b=>{
-      for(const s of stops)for(let i=0;i<glyphs.length;i++){
+      for(const s of stops)if(!s.plain)for(let i=0;i<glyphs.length;i++){
         const along=3.95-i*1.975,half=.78,uv=(i+1)/5;
         const vs=[[along+half,-half,i/5,1],[along+half,half,uv,1],[along-half,half,uv,0],[along-half,-half,i/5,0]]
           .map(([a,w,u,v])=>{const [x,z]=at(s,a,w);return b.v(x,surface(x,z)+.018,z,0,1,0,u,v,1,1,1);});
