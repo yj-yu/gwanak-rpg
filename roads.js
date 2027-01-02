@@ -4421,6 +4421,7 @@ function entranceFloor(x,z){
     if(x>66&&x<73.4&&z>1441&&z<1449)return window.ZoneEng?.entry311Floor?.(x,z);
     if(x>7&&x<16&&z>1469&&z<1494)return window.ZoneEng?.entry310Floor?.(x,z);
   }
+  if(y==null&&x>138&&x<175&&z>405&&z<592)y=z<450?window.ZoneNatsci?.steps143?.(x,z):z>568?window.ZoneNatsci?.steps18?.(x,z):null;// 143동과 18동 현관 계단
   if(y!=null)return y;
   if(!(ras(x,z)&(1|4))){
     const steps=window.Landmarks?.stairFloor?.(x,z)??window.CampusWalkways?.groundDeckHeight?.(x,z);
