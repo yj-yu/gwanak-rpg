@@ -15,7 +15,7 @@
 "use strict";
 const T=window.THREE;if(!T)return;
 const QS=new URLSearchParams(location.search);
-const DONGS=["18","19","22","23","24","25","25-1","26","27","28","56","56-1","20","21","29","141","142","143","46","65","66","69","139","139-1","45","47","48","48-1","61"];
+const DONGS=["18","19","22","23","24","25","25-1","26","27","28","56","56-1","20","20-21","21","29","141","142","143","46","65","66","69","139","139-1","45","47","48","48-1","61"];
 // Individually identified above-ground storeys and heights, Seoul OA-22422 / OA-22424.
 // A zero height in the source means the register supplied no measurement.
 const register={"18":[5,22.6],"19":[4,0],"25-1":[6,26.95],"26":[5,23.4],"28":[5,25.7],"56":[5,20.9],
@@ -26,6 +26,8 @@ const q=QS.get("natsci");
 const ONLY=q&&q!=="0"&&q!=="1"?new Set(q.split(",")):null;
 const API=window.ZoneNatsci={ready:false,off:q==="0",stats:{},list:DONGS.filter(d=>!ONLY||ONLY.has(d))};
 API.owns=d=>!API.off&&API.list.includes(String(d));
+// 20동과 21동 사이에 떠 있는 이름 없는 연결동. 목록에는 "20-21" 로 적는다
+API.link=b=>!API.off&&!b.dong&&Math.abs(b.c[0]-128.2)<.4&&Math.abs(b.c[1]-413.3)<.4;
 // Surface lettering transcribed from campus-map and department photographs.
 // World-space quads share one atlas across the science and engineering batches.
 window.CampusInscriptions=(()=>{
@@ -206,7 +208,7 @@ function* atlas(S){
   at(TL.RB2,()=>{bricks(0,BAYM,"#c9b3a0",ORB);grain(260,0.05);rect(0,1.03,3.6,2.96,"#d9d9ce");win(.12,1.12,3.48,2.88,{frame:"#b9c4c0",mull:4,transom:.75,depth:.08,g0:"#c0d2cd",g1:"#9db2af",g2:"#738d88"});});
   at(TL.RB2X,()=>{bricks(0,BAYM,"#c9b3a0",ORB);grain(260,0.05);});
   // 11, 12 구리색 금속 패널(56)
-  const copper=()=>{for(let r=0;r<3;r++)for(let k=0;k<3;k++){const v=0.9+rnd()*0.18;rect(k*1.2,r*1.2,k*1.2+1.2,r*1.2+1.2,`rgb(${168*v|0},${110*v|0},${74*v|0})`);}
+  const copper=()=>{for(let r=0;r<3;r++)for(let k=0;k<3;k++){const v=0.9+rnd()*0.18;rect(k*1.2,r*1.2,k*1.2+1.2,r*1.2+1.2,`rgb(${152*v|0},${106*v|0},${88*v|0})`);}
     g.fillStyle="rgba(60,36,24,0.55)";for(let k=0;k<=3;k++){g.fillRect(PX(k*1.2)-1,PY(BAYM),2,TW);g.fillRect(PX(0),PY(k*1.2)-1,TW,2);}grain(400,0.05);rm(0,0,BAYM,BAYM,120,140);};
   at(TL.CU,()=>{copper();win(0,1.0,3.6,2.55,{frame:"#3b3a38",mull:3,transom:0.44,depth:0.07,sill:"#705b49"});});
   at(TL.CUX,copper);
@@ -233,7 +235,7 @@ function* atlas(S){
   at(TL.OBX,()=>{bricks(0,BAYM,"#d8c3ae",ORB2);grain(260,0.04);});
   at(TL.WHITE,()=>{plain("#ebe9e4",700,0.05);rm(0,0,BAYM,BAYM,215,0);});
   at(TL.ROOF,()=>{plain("#9a9b97",900,0.06);rm(0,0,BAYM,BAYM,240,0);});
-  at(TL.STONE,()=>{for(let r=0;r<6;r++)for(let k=0;k<3;k++){const v=0.88+rnd()*0.14;rect(k*1.2+(r%2)*0.6-0.6,r*0.6,k*1.2+(r%2)*0.6+0.6,r*0.6+0.6,`rgb(${150*v|0},${148*v|0},${144*v|0})`);}
+  at(TL.STONE,()=>{for(let r=0;r<6;r++)for(let k=0;k<4;k++){/* 엇갈린 줄의 끝 반 장까지 덮는다(빠지면 벽에 구멍이 난다) */const v=0.88+rnd()*0.14;rect(k*1.2+(r%2)*0.6-0.6,r*0.6,k*1.2+(r%2)*0.6+0.6,r*0.6+0.6,`rgb(${150*v|0},${148*v|0},${144*v|0})`);}
     g.fillStyle="rgba(50,50,50,0.4)";for(let r=0;r<=6;r++)g.fillRect(PX(0),PY(r*0.6),TW,1.2);grain(700,0.07);rm(0,0,BAYM,BAYM,180,0);});
   at(TL.AMBER,()=>curtain(0,BAYM,["#c5a271","#a4804e","#674e32"],"#84735b",1.2,[0.1,3.5]));
   at(TL.GLC,()=>{curtain(0,BAYM,["#c6d8de","#7f9ea8","#476670"],"#e8ecec",1.2,[0.05,1.0,3.55]);});
@@ -891,84 +893,15 @@ SPEC["56-1"]=(A,b,P)=>{
   return {fl:4,top,r:{Y,gmin:Math.min(base,...P.map(p=>gh(...p)))}};
 };
 
+/* 56동. 동쪽 길 면과 남쪽 끝은 짙은 숯빛 금속판에 띠창(로드뷰 1213022554, 1213022549, 2026-08), 서쪽은 붉은 갈색 벽에 흰 창(1213022587). */
 SPEC["56"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=4.01,nf=5;
-  const tile=c=>{const end=Math.abs(c.e.n[0]*M.ax[0]+c.e.n[1]*M.ax[1])>0.7;if(end&&c.e.L>8)return TL.GLC;if(c.f<0)return TL.CUX;return c.k===0||c.k===c.nb-1?TL.CUX:TL.CU;};
+  const tile=c=>{const end=Math.abs(c.e.n[0]*M.ax[0]+c.e.n[1]*M.ax[1])>0.7,dark=c.e.n[0]>.5||c.e.n[1]>.5;if(end&&c.e.L>8&&!dark)return TL.GLC;
+    const solid=c.f<0||c.k===0||c.k===c.nb-1;return dark?solid?TL.DARK:TL.DM:solid?TL.CUX:TL.CU;};
   const r=slab(A,P,{nf,FH,seed:56,M,tile});const YT=r.Y+nf*FH;capParapet(A,P,YT,0.7,TL.CUX,W1);
   for(const sg of [-1,1])for(const s of [-M.len*0.36,M.len*0.38]){const q=M.at(s,sg*(M.wid/2+0.35));const g0=gh(q[0],q[1]);box(A,q,g0-0.2,0.7,YT+0.7-g0+0.2,0.7,M.ry,TL.WHITE);}
   penthouse(A,M,-M.len*0.35,0,YT+0.15,6,3.2,7,TL.WHITE);
   sign(A,"56",M.at(M.len/2-2,ls*(M.wid/2+0.02)),[M.ay[0]*ls,M.ay[1]*ls],YT-1.8,1.4);
   return {top:YT+0.85,fl:nf,r};};
-/* 20동. 약대 공식 홈페이지 조감도의 세로 차양 묶음과 황갈색 코어,
-   노출된 기단과 옥상 채광창을 기준으로 한 입면 비례. 층수는 서울시보 3398호 p.76 약학관 재건축 계획. 준공 대장은 지상 5층, 지하 1층.
-   https://snupharm.snu.ac.kr/wp-content/uploads/sites/229/2023/11/ma_slide_3_0.jpg */
-SPEC["20"]=(A,b,P)=>{
-  const F=streetFace(P,[-0.7,-0.7]),FH=4.25,nf=4;
-  // 동남쪽 찻길(로드뷰 1212805207, 2026-07)의 1층 바닥이 길 높이다. 서쪽 비탈에서는 그 아래 지하층이 드러난다.
-  const r=slab(A,P,{nf,FH,Y:gh(162.5,387.5)-.15,seed:20,tile:c=>{
-    if(c.f<0)return c.k%5===2?TL.SLIT:TL.STONE;
-    if(c.f===0)return TL.GLASS;
-    if(c.e.n[0]>.56&&c.e.n[1]>.56)return TL.DM;
-    if(!F.front(c.e))return c.e.L<12?TL.CPX:TL.DG;
-    const u=F.u(c.md);
-    return u>0.53&&u<0.61?TL.AMBER:TL.DG;
-  }});
-  const base=r.Y+FH,top=r.YT;
-  const count=Math.max(4,Math.round(F.length/1.55));
-  for(let i=0;i<=count;i++){
-    const u=i/count;
-    if(u>0.53&&u<0.61)continue;
-    const wide=i%5===0;
-    box(A,F.point(u,0.20),base,wide?0.64:0.27,top-base,wide?0.88:0.56,F.angle,TL.CPX,[0.53,0.49,0.43]);
-  }
-  facadeBand(A,F,0,1,base-0.36,0.36,0.78,0.20,TL.WHITE);
-  capParapet(A,P,top,0.45,TL.CPX,[0.64,0.65,0.64]);
-  // The lane between the two pharmacy buildings looks along the southeast wall.
-  // Red-brown spandrels wrap the recessed strips underneath a continuous white eave.
-  for(let i=0;i<P.length;i++){
-    const a=P[i],b=P[(i+1)%P.length],n=outN(a,b,P),len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(n[0]<.56||n[1]<.56||len<3)continue;
-    const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
-    const at=(u,d)=>[a[0]+(b[0]-a[0])*u+n[0]*d,a[1]+(b[1]-a[1])*u+n[1]*d];
-    // 층마다 1.2m 내민 황갈색 벽돌 난간벽, 그 위 회백색 금속 덮개, 아래 강재 띠. 창은 그 뒤 그늘에 들어가 있다.
-    const TAN=[1.30,1.24,1.14],bays20=[];
-    for(let q=10.6;q<len-2;q+=12)bays20.push(q/len);
-    const from=n[0]>0&&b[0]>a[0]?u=>u:u=>1-u;
-    const runs=[];let last=0;for(const c of bays20){runs.push([last,c-1.6/len]);last=c+1.6/len;}runs.push([last,1]);
-    for(let f=1;f<nf;f++){
-      const y=r.Y+f*FH;
-      for(const [l,h] of runs){
-        const w=(h-l)*len,c=from((l+h)/2),pieces=Math.max(1,Math.round(w/3.6));
-        for(let k=0;k<pieces;k++)box(A,at(from(l+(h-l)*(k+.5)/pieces),1.13),y+.12,w/pieces,1.10,.14,angle,TL.BRX,TAN);
-        box(A,at(c,.62),y-.10,w,.22,1.20,angle,TL.WHITE,[.93,.93,.92]);
-        box(A,at(c,1.10),y+1.20,w,.34,.32,angle,TL.CPX,[1.04,1.05,1.06]);
-      }
-      box(A,at(.5,1.16),y-.17,len,.13,.20,angle,TL.CPX,[.78,.84,.90]);
-    }
-    for(const c of bays20){
-      const u=from(c),lo=r.Y+FH-.05,hi=r.Y+3*FH+.1;
-      box(A,at(u,.62),lo,3.06,hi-lo,1.24,angle,TL.CPX,[.70,.80,.84]);
-      for(let k=0;k<2;k++)for(const s of [-1,1])box(A,at(u+s*.78/len,1.20),lo+k*FH+.1,1.46,FH-.24,.10,angle,TL.GLC,[1.05,1.08,1.08]);
-    }
-    // 1층: 벽돌 인방, 흰 둥근 기둥, 깊은 처마
-    const lint=Math.max(1,Math.round(len/3.6));
-    for(let k=0;k<lint;k++)box(A,at((k+.5)/lint,.95),r.Y+2.62,len/lint,.50,.14,angle,TL.BRX,TAN);
-    box(A,at(.5,.62),r.Y+3.10,len,.72,1.24,angle,TL.CPX,[1.0,1.01,1.02]);
-    for(const c of bays20){const p=at(from(c+2.1/len),.95),g=gh(...p)-.2;drum(A,p,g,r.Y+3.1,.24,TL.WHITE,12);}
-    box(A,at(.5,.95),top-.32,len+.04,.30,2.1,angle,TL.WHITE);
-    for(let j=0;j<Math.ceil(len/6);j++)box(A,at((j+.5)/Math.ceil(len/6),.35),top-FH+1.2,.16,FH-1.5,.16,angle,TL.CPX);
-  }
-  const M=frame(P);
-  if(!window.RoofKit?.own("20"))for(const center of [-0.25,0.20]){// 채광창은 kit-roof.js 가 놓는다
-    const width=0.2*M.len,depth=0.52*M.wid;
-    box(A,M.at(center*M.len,0),top+0.15,width,0.58,depth,M.ry,TL.DG);
-    for(let i=0;i<=9;i++){
-      const s=center*M.len+(i/9-0.5)*width;
-      box(A,M.at(s,0),top+0.73,0.20,0.13,depth+0.16,M.ry,TL.WHITE);
-    }
-  }
-  sign(A,"20",F.point(0.91,0.03),F.n,r.Y+1.7,0.93);
-  return {top:top+0.86,fl:nf,r};
-};
 /* 46동 천문대(자연대 천문관측소): 숲 속 2층 흰 콘크리트 평지붕 건물, 옥상 큰 은색 관측 돔(받침 원통 위)과 작은 돔, 옥상 난간 */
 SPEC["46"]=(A,b,P)=>{const M=frame(P);const ls=lowSide(M);const FH=3.6,nf=2;
   const r=slab(A,P,{nf,FH,seed:46,M,tile:c=>c.f<=0?TL.STONEW:TL.WBAND});const YT=r.Y+nf*FH;
@@ -1422,7 +1355,7 @@ function* build(){
   const meshes=[],levels=[];let tris=0,extraDetail=0;
   for(const d of API.list.slice()){
     yield;
-    const b=G.BYDONG&&G.BYDONG.get(d)||G.B.find(o=>o.dong===d);if(!b||!b.mesh||!b.p||b.p.length<3){API.stats[d]="없음";continue;}
+    const b=G.BYDONG&&G.BYDONG.get(d)||G.B.find(o=>d==="20-21"?API.link(o):o.dong===d);if(!b||!b.mesh||!b.p||b.p.length<3){API.stats[d]="없음";continue;}
     if(!SPEC[d]){API.stats[d]="기본 외관";continue;}
     try{const P=clean(b.p);const A=Acc();
       if(d==="46"&&window.ZoneEng?.owns(b))continue;

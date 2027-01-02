@@ -1828,7 +1828,7 @@ function* buildOne(b,S,F,Tm){
     if(S.id==="312"&&e.n[1]<-.90&&e.L>14)return -1;
     if(S.id==="34"&&e.L>16&&(e.n[0]>.9||Math.abs(e.n[1])>.9||(e.n[0]<-.9&&f>=S.fl-2)))return -1;
     if(S.id==="43-1"&&multimediaRoadFace(e)&&f===multimediaOpenFloor(P,Y0,FH))return -1;
-    if(S.id==="43"&&(dataSciencePanelFace(e)||(f<3&&dataScienceLobby(e))))return -1;
+    if(S.id==="43"&&(dataSciencePanelFace(e)||e.n[1]<-.85&&e.L>12||(f<3&&dataScienceLobby(e))))return -1;
     if(XTRA.lowerCampusFront&&S.id==="37"&&e.n[1]>.90)return -1;
     if(XTRA.lowerCampusFront&&S.id==="41"&&e.n[0]<-.92)return -1;
     if(XTRA.lowerCampusFront&&S.id==="42-1"&&e.n[1]<-.90)return -1;
@@ -2125,6 +2125,20 @@ const XTRA={
     const west=I.LG, bottom=I.Y0, middle=bottom+2.60*I.FH;
     for(const edge of facadeEdges(I.P)){
       if(edge.a===west.a)continue;
+      if(edge.n[1]<-.85&&edge.L>12){
+        // 북쪽 면(로드뷰 1212805249, 2026-07): 두 층 높이의 짙은 회색 금속판과 그 위쪽의 낮은 띠창, 위 세 층은 점판암빛 벽돌에 좁은 세로 창 다섯 줄
+        const L=edge.L,far=edge.a[0]>edge.c[0],s=v=>far?v:L-v,g=Math.min(gh(...along(edge,.1,.5)),gh(...along(edge,.9,.5))),deck=bottom+2*I.FH,top=I.YT;
+        const [a,c]=[s(6.8),s(L-.3)].sort((p,q)=>p-q),slab={left:0,right:c-a,bottom:g+5.2-deck+2.9,top:g+6.0-deck+2.9,depth:.14,frame:.06,verticals:[.2,.4,.6,.8],metal:TR.DARK,glassTile:TL.GDARK};
+        cladding(F,edge,0,1,bottom-1.2,deck-2.9,TL.GPANEL,0,.27);cladding(F,edge,0,a/L,deck-2.9,deck,TL.GPANEL,0,.27);cladding(F,edge,c/L,1,deck-2.9,deck,TL.GPANEL,0,.27);
+        workshopBay(F,Tm,edge,a,c,deck-2.9,deck,TL.GPANEL,slab,.27);
+        const strips=[1.8,5.8,8.9,12.3,13.8].map(s).sort((p,q)=>p-q),cuts=[0,...strips.slice(1).map((v,i)=>(v+strips[i])/2),L];
+        for(let i=0;i<strips.length;i++)for(let f=0;f<3;f++){
+          const y=deck+f*(top-deck)/3,h=(top-deck)/3,m=strips[i]-cuts[i];
+          workshopBay(F,Tm,edge,cuts[i],cuts[i+1],y,y+h,TL.DBRICK,{left:m-.44,right:m+.44,bottom:.1,top:h-.42,depth:.17,frame:.06,verticals:[],horizontals:[.3],metal:TR.SILVER,glassTile:TL.GDARK},.80);
+        }
+        box(Tm,along(edge,.5,.03),deck-.05,L,.1,.08,edge.ry,TR.DARK);
+        continue;
+      }
       if(dataScienceLobby(edge)){
         const wall={...edge,a:along(edge,0,.46),c:along(edge,1,.46)};
         const w=edge.L,drop=I.FH;

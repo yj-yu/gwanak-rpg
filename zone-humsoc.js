@@ -1946,6 +1946,7 @@ const lane13=q=>{const L=Math.hypot(q.b[0]-q.a[0],q.b[1]-q.a[1]),tx=(q.b[0]-q.a[
 function parkingStrips(X){
   const sh=window.Roads?.surfaceH||gh;
   for(const q of PARK13){
+    if(q.side<0&&window.Survey&&!Survey.off)continue;// 뒤쪽 줄의 바닥과 칸 선은 구역 자료(roads, bays)가 그린다
     const {at}=lane13(q),[d0,d1]=q.d,n=Math.ceil((q.s[1]-q.s[0])/2);
     const V=(s,d,mat,fu,fv,k,up=.03)=>{const p=at(s,d);return [p[0],sh(...at(s,(d0+d1)/2))+up,p[1],0,1,0,...trimUV(mat,fu,fv),k];};
     for(let i=0;i<n;i++){
@@ -1953,6 +1954,58 @@ function parkingStrips(X){
       quad(X,V(l,d0,TR.ROOF,0,0,.52),V(r,d0,TR.ROOF,1,0,.52),V(r,d1,TR.ROOF,1,1,.52),V(l,d1,TR.ROOF,0,1,.52));
       if(i%3===0)quad(X,V(l,d0,TR.WHITE,0,0,.9,.036),V(l+.12,d0,TR.WHITE,1,0,.9,.036),V(l+.12,d1,TR.WHITE,1,1,.9,.036),V(l,d1,TR.WHITE,0,1,.9,.036));
     }
+  }
+}
+/* 13동 뒤(남동쪽) 현관(카카오 로드뷰 1212805189, 2026-07): 낮은 계단 다섯 단과 콘크리트 단, 오른쪽으로 휘어 내려가는 경사로,
+   바깥을 감싸는 굽은 흰 벽과 스테인리스 세로살 난간. a 는 문 가운데에서 북동쪽으로, w 는 벽에서 길 쪽으로 잰 m. 값은 로드뷰에서 잰 것이다. */
+function rearPorch13(X){
+  const o=[236.0,327.35],t=[.9127,-.4086],n=[.4086,.9127],at=(a,w)=>[o[0]+t[0]*a+n[0]*w,o[1]+t[1]*a+n[1]*w],ry=Math.atan2(t[1],t[0]);
+  const sh=window.Roads?.surfaceH||gh,base=sh(...at(-.9,5.2)),floor=base+.78,W=TRM(TR.WHITE),PV=TRM(TR.PAVG),ST=W;
+  const slab=(a0,a1,w0,w1,y0,y1,side=W,top=PV,k=1)=>boxT(X,at((a0+a1)/2,(w0+w1)/2),y0,a1-a0,y1-y0,w1-w0,ry,side,top,k);
+  const V=(p,y,N,u,v,k,m=TR.WHITE)=>[p[0],y,p[1],...N,...trimUV(m,u,v),k];
+  // 두 점을 잇는 벽: 위가 비스듬해도 된다
+  function fence(p,q,lo0,lo1,hi0,hi1,th,k=1){
+    const L=Math.hypot(q[0]-p[0],q[1]-p[1]),m=[-(q[1]-p[1])/L,(q[0]-p[0])/L],s=(r,d)=>[r[0]+m[0]*d*th/2,r[1]+m[1]*d*th/2];
+    for(const d of [-1,1]){const N=[m[0]*d,0,m[1]*d];quad(X,V(s(p,d),lo0,N,0,0,.92*k),V(s(q,d),lo1,N,1,0,.92*k),V(s(q,d),hi1,N,1,1,.92*k),V(s(p,d),hi0,N,0,1,.92*k));}
+    quad(X,V(s(p,-1),hi0,[0,1,0],0,0,k),V(s(q,-1),hi1,[0,1,0],1,0,k),V(s(q,1),hi1,[0,1,0],1,1,k),V(s(p,1),hi0,[0,1,0],0,1,k));
+  }
+  // 세로살 난간
+  function rails(line,h=.92){
+    for(let i=1;i<line.length;i++){
+      const [p,y0]=line[i-1],[q,y1]=line[i],L=Math.hypot(q[0]-p[0],q[1]-p[1]),c=Math.max(1,Math.round(L/.145));
+      for(const v of [.12,h])fence(p,q,y0+v-.02,y1+v-.02,y0+v+.02,y1+v+.02,.045,.70);
+      for(let j=0;j<c;j++){const f=j/c,b=[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f],y=y0+(y1-y0)*f,big=j===0?.034:.018;boxT(X,b,y,big,h,big,ry,ST,ST,.60);}
+    }
+  }
+  slab(-1.95,1.3,0,3.46,base-.6,floor);slab(0,2.55,3.46,5.1,base-.6,floor-.004);
+  for(let i=0;i<4;i++)slab(-1.72,0,3.46,3.46+.30*(4-i),base-.4,base+.156*(i+1),W,PV,.98);
+  // 경사로
+  const end=8.5,yEnd=sh(...at(end,5.1))+.02,ramp=a=>floor+(yEnd-floor)*Math.max(0,Math.min(1,(a-2.55)/(end-2.55)));
+  for(let i=0;i<6;i++){const a=2.55+(end-2.55)*i/6,b=2.55+(end-2.55)*(i+1)/6,w1=x=>x<6?6.12:6.12-.24*(x-6),q=(x,w,u,v)=>V(at(x,w),ramp(x),[0,1,0],u,v,.96,TR.PAVG);quad(X,q(a,4.4,0,0),q(b,4.4,1,0),q(b,w1(b),1,1),q(a,w1(a),0,1));}
+  // 바깥 굽은 벽과 난간, 안쪽 벽과 난간
+  const lip=[[0,5.2],[.28,5.86],[.9,6.16],[2.55,6.24]];for(let i=1;i<lip.length;i++){const [a,w]=lip[i-1],[b,v]=lip[i];quad(X,V(at(a,5.09),floor-.004,[0,1,0],0,0,1,TR.PAVG),V(at(b,5.09),floor-.004,[0,1,0],1,0,1,TR.PAVG),V(at(b,v),floor-.004,[0,1,0],1,1,1,TR.PAVG),V(at(a,w),floor-.004,[0,1,0],0,1,1,TR.PAVG));}
+  const rim=[[0,3.7],[0,5.2],[.28,5.86],[.9,6.16],[2.5,6.24],[4.2,6.24],[5.9,6.18],[7.1,5.95],[8.5,5.62]].map(([a,w])=>[at(a,w),ramp(a)]);
+  for(let i=1;i<rim.length;i++)fence(rim[i-1][0],rim[i][0],sh(...rim[i-1][0])-.4,sh(...rim[i][0])-.4,rim[i-1][1]+.16,rim[i][1]+.16,.18);
+  for(const [p,y] of rim.slice(1,-1)){const lo=sh(...p)-.4;boxT(X,p,lo,.165,y+.159-lo,.165,ry,W,W,.97);}// 꺾이는 자리의 틈을 메운다
+  rails(rim.map(([p,y])=>[p,y+.16]));
+  const back=[[1.3,.5],[1.3,2.5],[1.75,3.55],[2.6,4.2],[5,4.4],[8.1,4.4]].map(([a,w])=>[at(a,w),ramp(a)]);
+  for(let i=1;i<back.length;i++)fence(back[i-1][0],back[i][0],sh(...back[i-1][0])-.4,sh(...back[i][0])-.4,back[i-1][1]+(i<4?.42:.14),back[i][1]+(i<3?.42:.14),.16);
+  rails(back.slice(3).map(([p,y])=>[p,y+.14]));
+  // 계단 왼쪽 벽
+  fence(at(-1.95,0),at(-1.95,3.4),base-.5,base-.5,floor+.62,floor+.62,.2);fence(at(-1.95,3.4),at(-1.95,5.0),base-.5,base-.5,floor+.62,base+.42,.2);
+  // 유리문과 흰 문틀, 오른쪽 벽돌 벽
+  slab(-1.3,1.3,.03,.06,floor,floor+2.36,TL.GLASS,TL.GLASS,.62);
+  for(const a of [-1.3,-.42,.45,1.3])slab(a-.05,a+.05,.03,.13,floor,floor+2.42,W,W);slab(-1.35,1.35,.03,.13,floor+2.36,floor+2.52,W,W);slab(1.36,1.75,.0,.5,floor,floor+2.5,TRM(TR.BRICK),TRM(TR.BRICK),.62);
+  if(window.Roads?.lift){
+    const prior=Roads.lift;
+    Roads.lift=(x,z)=>{
+      const got=prior(x,z);if(x<232||x>247||z<322||z>335)return got;
+      const a=(x-o[0])*t[0]+(z-o[1])*t[1],w=(x-o[0])*n[0]+(z-o[1])*n[1];let y=null;
+      if(w>-.2&&w<3.46&&a>-1.95&&a<1.3||w>=3.46&&w<6.12&&a>0&&a<2.55)y=floor;
+      else if(a>-1.72&&a<=0&&w>=3.46&&w<4.66)y=base+.156*Math.max(1,4-Math.floor((w-3.46)/.30));
+      else if(a>=2.55&&a<end&&w>4.4&&w<6.1)y=ramp(a);
+      return y===null?got:Math.max(got||0,y-G.hAt(x,z));
+    };
   }
 }
 function parkCars13(){
@@ -1971,7 +2024,7 @@ function parkCars13(){
   PARK13.forEach((q,row)=>{
     const {tx,tz,at}=lane13(q),count=Math.floor((q.s[1]-q.s[0])/6);
     for(let i=0;i<count;i++){
-      if(hash(i,row,71)>.74)continue;
+      if(hash(i,row,71)>.74||row&&Math.abs(q.s[0]+3.1+i*6-32)<8.6)continue;// 뒤 현관 계단과 경사로 앞은 비운다
       const c=at(q.s[0]+3.1+i*6,q.at);
       if(taken.some(t=>Math.abs((t[0]-c[0])*tx+(t[1]-c[1])*tz)<2.9&&Math.abs((t[1]-c[1])*tx-(t[0]-c[0])*tz)<1.35)||G.buildingAt?.(...c,.9))continue;
       // CampusCars assigns the parked model from the station coordinates.
@@ -2243,7 +2296,7 @@ function* build(at){
     boxT(X,P(0,0),y+3.37,5.6,0.05,7.6,ry,TL.GLASS,TRM(TR.ROOF),1);
     for(const v of [-1.5,1.5]){const p=P(0,v);const g0=gh(p[0],p[1]);boxT(X,p,g0+0.42,1.8,0.08,0.45,ry,TRM(TR.WOOD),TRM(TR.WOOD),1);for(const s of [-0.7,0.7])boxT(X,P(s,v),g0,0.08,0.42,0.4,ry,TRM(TR.METAL),TRM(TR.METAL),0.9);}
     API.stats.abang={x:+ab.x.toFixed(1),z:+ab.z.toFixed(1)};}
-  if(QS.get("hsdeck")!=="0"){yield;deckWalk(X);parkingStrips(X);yield;}
+  if(QS.get("hsdeck")!=="0"){yield;deckWalk(X);parkingStrips(X);rearPorch13(X);yield;}
   let extra=null;if(X.p.length){extra=new T.Mesh(toGeo(X),MF);extra.name="humsoc-extra";extra.receiveShadow=true;extra.castShadow=true;tris+=X.ix.length/3;farTris+=X.ix.length/3;}
 
   /* 매 0.3초: 밤 창, 먼 거리에서만 광장 숨김 */

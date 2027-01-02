@@ -9,6 +9,9 @@
     // The shared T junction between 34, 35 and 43-1 follows the continuous 43-1–34 span.
     const contacts=new Map([[167606288,["56","22"]],[1485386285,["43-1","34"]],[179742152,[null,"35"]],
       [1485386284,["34","36"]],[1485386286,["36","37"]]]);
+    // 공대 35동 앞길을 건너는 콘크리트 다리와 그 서쪽 끝 연결부(로드뷰 1213022540, 2026-08). 찻길에서 6m 남짓 위에 난간벽까지 한 덩어리인 2m 높이 보가 지나가고
+    // 길 양옆에 굵은 네모 기둥이 둘씩 선다. 쇠 난간은 없다.
+    const heavy=new Set([179742152,1485386285]),BEAM=0xbab6ab;
     const key=p=>p.join(","), landings=new Map(),plans=[],streetSidewalks=[];
     const routed=ways.filter(({road,tags})=>!galleries.has(tags.id)&&!road.p.slice(1).every((b,i)=>owned.has(segmentKey(road.p[i],b))));
     routed.sort((a,b)=>Number(a.tags.id===179742152)-Number(b.tags.id===179742152));
@@ -28,13 +31,14 @@
     }
     for(const {road,tags,index} of routed){
       const dining=tags.id===252233242;
-      const p=road.p,total=pathLength(p),width=Math.max(dining?3.85:0,walks.width(road,index)),half=width/2;
+      const solid=heavy.has(tags.id),p=road.p,total=pathLength(p),width=Math.max(solid?3.9:dining?3.85:0,walks.width(road,index)),half=width/2;
       if(total<.1)continue;
       const first=p[0],last=p.at(-1),ends=contacts.get(tags.id),rural=road.t==="path";
       const outdoor=!ends;
       const level=p=>Math.max(ground(...p),roads.surfaceH(...p));
       let y0=landings.get(key(first))??(ends?.[0]?buildingLanding(first,ends[0]):level(first));
-      const y1=ends?.[1]?buildingLanding(last,ends[1]):level(last);
+      let y1=ends?.[1]?buildingLanding(last,ends[1]):level(last);
+      if(solid)y0=y1=level([64.6,623.8])+6.15;
       // The 75-1 bridge is level with the cafeteria porch. The west service
       // road passes underneath; it cannot determine the height of this deck.
       if(dining)y0=window.B75?.f751?.Y1??y1;
@@ -58,8 +62,17 @@
       if(tags.footway==="sidewalk"&&onStreet>=rows.length*.70){
         streetSidewalks.push({points:p,width});continue;
       }
-      plans.push({rows,half,surface,outdoor,dining});lines.push({rows,half,surface});
+      plans.push({rows,half:solid?half-.05:half,surface,outdoor,dining});if(!solid)lines.push({rows,half,surface});
       const side=(r,o,h)=>[r.x+r.nx*o,r.top+h,r.z+r.nz*o];
+      if(solid){
+        const main=tags.id===179742152,at=d=>rows.reduce((q,r)=>Math.abs(r.d-d)<Math.abs(q.d-d)?r:q);
+        for(const sign of [-1,1])furniture(side(at(main?1.6:0),sign*(half-.15),.06),side(rows.at(-1),sign*(half-.15),.06),.30,2.02,BEAM,footings);
+        for(const d of main?[8.4,19.8,30.2]:[1.6,total-1.6])for(const sign of [-1,1]){
+          const c=side(at(d),sign*(half-.5),-.9);furniture([c[0],ground(c[0],c[2])-.4,c[2]],c,.92,.92,BEAM,footings);
+        }
+        for(const d of main?[8.4,19.8,30.2]:[])furniture(side(at(d),-half+.2,-.62),side(at(d),half-.2,-.62),.7,.62,0xa39f95,footings);
+        continue;
+      }
       for(const sign of [-1,1]){
         let prev=rows[0];
         for(let k=0;k<rows.length;k++){
@@ -105,7 +118,7 @@
       if(!list.length)continue;
       const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),list.length);
       list.forEach(([m,col],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(col));});
-      mesh.name=name;mesh.receiveShadow=true;mesh.computeBoundingSphere();g.scene.add(mesh);
+      mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=list===footings;mesh.computeBoundingSphere();g.scene.add(mesh);
       if(list===railing)API.railMesh=mesh;
     }
     // Connect ground approaches, including the 75-1 porch. Separate building galleries
