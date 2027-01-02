@@ -222,7 +222,11 @@ const SET=API.SET={
     });},
   wheel(x,z,a,o={}){const n=o.n||3,at=loc(x,z,a);for(let i=0;i<n;i++){const [p,q]=at((i-(n-1)/2)*.62,(hash(x+i,z)-.5)*.12);put("bin-wheel",p,H(p,q),q,{yaw:a+(hash(x,z+i)-.5)*.22,c:i%3===1?0x4f7a3c:0xcf9f22,tilt:lean(p,q,.3)});}},
   ash(x,z,a){put("ash-pole",x,H(x,z),z,{yaw:a});},
-  vend(x,z,a,o={}){const n=o.n||1,at=loc(x,z,a),y=low(x,z,a,n*.5);for(let i=0;i<n;i++){const h=hash(x+i*3,z,7),[p,q]=at((i-(n-1)/2)*1.07,0);const id=o.k||(h<.46?"vend-can":h<.84?"vend-glass":"vend-coffee");put(id,p,y,q,id==="vend-can"?{yaw:a,c:pick(CAN,hash(x-i,z,11))}:{yaw:a});}},
+  vend(x,z,a,o={}){
+    // 답사로 적은 좁은 보행로(survey.js) 한가운데면 길 옆으로 비켜 세운다
+    const S=window.Survey,narrow=(X,Z)=>!!S?.walks?.some(w=>w.w<2.7&&w.p.some((q,i)=>{if(!i)return false;const p=w.p[i-1],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((X-p[0])*dx+(Z-p[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]+dx*t-X,p[1]+dz*t-Z)<w.w/2+.45;}));
+    if(S?.pave?.(x,z)&&narrow(x,z)){let to=null;for(let r=1;r<=2.4&&!to;r+=.35)for(let k=0;k<8&&!to;k++){const X=x+Math.cos(k*.7854)*r,Z=z+Math.sin(k*.7854)*r;if(!narrow(X,Z)&&!window.Roads?.isRoad?.(X,Z)&&free(X,Z,.45,{path:false}))to=[X,Z];}if(!to)return;[x,z]=to;}
+    const n=o.n||1,at=loc(x,z,a),y=low(x,z,a,n*.5);for(let i=0;i<n;i++){const h=hash(x+i*3,z,7),[p,q]=at((i-(n-1)/2)*1.07,0);const id=o.k||(h<.46?"vend-can":h<.84?"vend-glass":"vend-coffee");put(id,p,y,q,id==="vend-can"?{yaw:a,c:pick(CAN,hash(x-i,z,11))}:{yaw:a});}},
   lockers(x,z,a,o={}){const n=o.n||7,at=loc(x,z,a),y=low(x,z,a,n*.25),c=o.c??0x3f5f86;for(let i=0;i<n;i++){const [p,q]=at((i-(n-1)/2)*.5,0);put(i===floor(n/2)?"locker-main":"locker-bay",p,y,q,{yaw:a,c});}},
   book(x,z,a){put("book-return",x,H(x,z),z,{yaw:a,c:0x2f5487});},
   post(x,z,a){put("post-box",x,H(x,z),z,{yaw:a});},

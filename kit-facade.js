@@ -81,6 +81,8 @@ function* place(b,e,J,walls){
       }
       const X=ox+tx*u+nx*d,Z=oz+tz*u+nz*d,k=J.parts[q.p[i]];
       let y=(y0+q.v[i])/100;
+      // 찻길 위로 나온 땅바닥 실외기는 세우지 않는다(벽이 길에 바짝 붙은 동)
+      if(!pad&&k.startsWith("ac-")&&window.Roads?.isRoad?.(X,Z)&&y+(sh||0)-ground(X,Z)<1.2)continue;
       if(pad){
         if(i===pad.j){y=pad.foot;o.size[1]=pad.y-y;pad=null;}
         else y=pad.y;

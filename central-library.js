@@ -1155,7 +1155,10 @@ function run(G){
   /* ── 포털 터널 계단: OSM 계단 선을 따라 폭 12m(사진 lib-ref3 비율: 개구부를 거의 다 채움), 디딤 0.4m, 단 높이 0.16m 로 지형을 계단화(같은 높이는 참으로 합침).
      디딤판마다 걷는 높이를 등록해 캐릭터가 단을 따라 오른다. 손잡이: 양 끝 + 가운데 두 줄(세 갈래), 0.95m 높이 스테인리스 ── */
   {const W=12,TD=0.4,RS=0.16;let n=0;const RAILC=0xb9bec3;
-    for(let i=0;i+1<tun.length;i++){const a=tun[i],c=tun[i+1];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<0.5)continue;const ry=Math.atan2(dx,dz);
+    for(let i=0;i+1<tun.length;i++){const a=tun[i];let c=tun[i+1];
+      // 지도의 선은 찻길 가운데 점까지 이어진다. 통로 바닥과 손잡이는 길 가장자리에서 끝낸다
+      if(window.Roads?.isRoad?.(...c)){const q=Math.hypot(c[0]-a[0],c[1]-a[1]);let t=q;while(t>q*.5&&Roads.isRoad(a[0]+(c[0]-a[0])*t/q,a[1]+(c[1]-a[1])*t/q))t-=.25;t-=.15;c=[a[0]+(c[0]-a[0])*t/q,a[1]+(c[1]-a[1])*t/q];}
+      const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<0.5)continue;const ry=Math.atan2(dx,dz);
       const m=Math.max(1,Math.round(L/TD));let run=null;const runs=[];
       const flush=()=>{if(!run)return;const tm=(run.t0+run.t1)/2;const x=a[0]+dx*tm,z=a[1]+dz*tm;const len=(run.t1-run.t0)*L;
         boxInto(STEP,x,z,ry,W,len+0.02,run.gmin-0.6,run.top);addWalk(x,z,ry,W,len+0.02,run.top,"portal");runs.push(run);n++;run=null;};
