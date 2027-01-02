@@ -813,14 +813,41 @@ SPEC["141"]=(A,b,P)=>{
   const r=slab(A,P,{nf:levels,FH,seed:141,Y:entranceGrade,M,skip:e=>west.front(e)||north.front(e),tile:c=>F.front(c.e)||c.f===0||c.e.L<8?TL.TILEX:TL.TILE});
   const top=r.Y+levels*FH,ceramic=[1.01,.83,.86],course=[.66,.75,.77];
   capParapet(A,P,top,.48,TL.TILEX,ceramic,TL.BEIGE);
-  const fold=[[0,-.12],[.15,.53],[.37,.62],[.52,-.22],[1,-.22]];
-  for(let j=1;j<fold.length;j++){
-    const a=west.point(...fold[j-1]),b=west.point(...fold[j]),thin=[a,b,[b[0]-.20*west.n[0],b[1]-.20*west.n[1]],[a[0]-.20*west.n[0],a[1]-.20*west.n[1]]];
-    walls(A,thin,{Y0:r.Y,FH,fmin:r.fmin,f1:levels,seed:1411+j,bay:2.82,tint:ceramic,
-      skip:e=>e.n[0]*west.n[0]+e.n[1]*west.n[1]<.68,
-      tile:c=>c.f===Math.floor((gh(...c.md)-r.Y)/FH)&&j===4?TL.GLC:c.f>0&&j===1?TL.TILE:TL.TILEX});
-    for(let f=0;f<levels;f++)bar(A,a,b,r.Y+f*FH+.22,.13,.17,TL.CPX,course);
-  }
+  // 서쪽 끝(로드뷰 1213022467, 2026-08): 왼쪽은 가운데가 접혀 나온 크림색 돌판 탑에 층마다 회청 띠, 가운데는 물러난 계단실에 가는 가로창 셋과
+  // 동 번호, 오른쪽은 분홍 타일에 하늘색 띠와 모퉁이 푸른 유리 기둥. 길에서 돌계단으로 올라 콘크리트 차양 밑 문으로 든다
+  const WL=west.length,wx=(x,d=0)=>west.point(x/WL,d),G1=r.Y-FH,cream=[1.22,1.12,.90],grey=[.42,.52,.58],sky=[.52,.80,1.02],crest=top+1.6;
+  const sheet=(p,q,y0,y1,tile,tint)=>{const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);let n=[dz/len,-dx/len];if(n[0]*west.n[0]+n[1]*west.n[1]<0)n=n.map(v=>-v);const sh=.84+.16*Math.abs(n[0]);
+    for(let x=0;x<len-.02;x+=3.6)for(let y=y0;y<y1-.02;y+=3.6){const c=Math.min(len,x+3.6),h=Math.min(y1,y+3.6),V=(X,H)=>[p[0]+dx*X/len,H,p[1]+dz*X/len,n[0],0,n[1],...tileUV(tile,(X-x)/3.6,(H-y)/3.6),(1799*NT+tile+.5)/NT,.5,...tint.map(v=>v*sh)];
+      quad(A,V(x,y),V(c,y),V(c,h),V(x,h));}};
+  const floorAt=(...xs)=>Math.min(...xs.map(([x,d])=>gh(...wx(x,d))))-.6,foldAt=WL*.425,stairX=WL*.66,pinkX=WL*.77;
+  const tower=[[0,-.1],[foldAt,1.45],[stairX,.55]],low0=floorAt([0,0],[foldAt,1.5],[stairX,.6]),low1=floorAt([stairX,0],[WL,0]);
+  for(let i=1;i<tower.length;i++){const p=wx(...tower[i-1]),q=wx(...tower[i]);sheet(p,q,low0,crest,TL.CPX,cream);
+    for(let k=0;k<=levels;k++)bar(A,p,q,G1+k*FH+.12,.10,.52,TL.CPX,grey);}
+  sheet(wx(0,-.1),wx(0,-3.2),top,crest,TL.CPX,cream);roof(A,[wx(0,-.1),wx(foldAt,1.45),wx(stairX,.55),wx(stairX,-3.2),wx(0,-3.2)],crest,TL.ROOF);
+  bar(A,wx(stairX,.55),wx(stairX,-3.2),low0,.02,crest-low0,TL.CPX,cream);
+  sheet(wx(stairX,-.9),wx(pinkX,-.9),low1,top+.5,TL.TILEX,ceramic);bar(A,wx(pinkX,-.95),wx(pinkX,.16),low1,.05,top+.5-low1,TL.TILEX,ceramic);
+  sheet(wx(pinkX,.16),wx(WL,.16),low1,top+.5,TL.TILEX,ceramic);bar(A,wx(WL,.16),wx(WL,-.3),low1,.05,top+.5-low1,TL.TILEX,ceramic);
+  for(let k=0;k<=levels;k++)for(const o of [0,.24])bar(A,wx(pinkX,.17),wx(WL,.17),G1+k*FH+.1+o,.04,.15,TL.CPX,sky);
+  for(const k of [1.55,2.6,3.6]){const y=G1+k*FH;bar(A,wx(stairX+.06,-.86),wx(pinkX-.06,-.86),y,.06,.62,TL.DG,[.8,.86,.9]);bar(A,wx(stairX,-.80),wx(pinkX,-.80),y-.09,.16,.09,TL.CPX,[.8,.82,.84]);}
+  sign(A,"141",wx((stairX+pinkX)/2,-.86),west.n,G1+2.12*FH,.62);
+  // 모퉁이 유리 기둥과 그 밑 작은 창
+  {const x0=WL-1.75,y0=G1+.42*FH,glass=[.62,.86,1.0];box(A,wx((x0+WL+.25)/2,-.35),y0,WL+.25-x0,top+.35-y0,1.5,west.angle,TL.GLASS,glass);box(A,wx((x0+WL+.25)/2,-.35),y0-.14,WL+.4-x0,.16,1.66,west.angle,TL.CPX,[.75,.8,.84]);
+    for(let y=y0+1.4;y<top;y+=1.4)box(A,wx((x0+WL+.25)/2,-.35),y,WL+.30-x0,.06,1.55,west.angle,TL.CPX,[.8,.86,.9]);
+    box(A,wx(WL-.75,.17),G1+.25,.55,1.05,.06,west.angle,TL.DG,[.6,.64,.68]);}
+  // 문, 차양, 참과 돌계단, 쇠난간
+  {const land0=stairX-1.1,land1=pinkX+.25,deck=G1+.02,out=1.95,plain=[1.22,1.22,1.2],foot=(x)=>gh(...wx(x,out*.6));
+    box(A,wx((stairX+pinkX)/2,-.84),deck,pinkX-stairX-.35,2.35,.10,west.angle,TL.DG,[.66,.70,.74]);
+    for(const o of [-.42,0,.42])box(A,wx((stairX+pinkX)/2+o*(pinkX-stairX),-.77),deck,.06,2.35,.06,west.angle,TL.CPX,[.72,.76,.8]);
+    box(A,wx((stairX+pinkX)/2-.1,.45),deck+2.75,pinkX-stairX+1.5,.62,2.7,west.angle,TL.ROOF,[1.12,1.10,1.02]);
+    box(A,wx((land0+land1)/2,out/2),floorAt([land0,out],[land1,out]),land1-land0,deck-floorAt([land0,out],[land1,out]),out,west.angle,TL.ROOF,plain);
+    const n=Math.max(2,Math.min(16,Math.round((deck-foot(land1+2))/.165))),tread=.30,rise=(deck-foot(land1+n*tread))/n;
+    for(let k=1;k<n;k++){const x=land1+(k-.5)*tread,g=gh(...wx(x,out))-.4;box(A,wx(x,out/2),g,tread+.01,deck-k*rise-g,out,west.angle,TL.STONE,[1.22,1.2,1.16]);}
+    const post=(x,y)=>box(A,wx(x,out-.07),y,.045,1.0,.045,west.angle,TL.CPX,[.8,.84,.86]);
+    for(let x=land0+.05;x<land1;x+=.36)post(x,deck);for(let k=1;k<n;k++)post(land1+(k-.5)*tread,deck-k*rise);
+    for(const y of [.98,.12])bar(A,wx(land0,out-.07),wx(land1,out-.07),deck+y,.05,.05,TL.CPX,[.8,.84,.86]);bar(A,wx(land0+.03,.6),wx(land0+.03,out-.07),deck+.98,.05,.05,TL.CPX,[.8,.84,.86]);
+    slopingStrip(A,wx(land1,out-.07),wx(land1+(n-1)*tread,out-.07),deck+.95,deck-(n-1)*rise+.95,deck+1.01,deck-(n-1)*rise+1.01,.05,TL.CPX,.84);
+    window.ZoneNatsci.westSteps141=(x,z)=>{const q=[x-west.center[0],z-west.center[1]],u=west.u([x,z])*WL,d=q[0]*west.n[0]+q[1]*west.n[1];
+      if(d<-.8||d>out||u<land0||u>land1+(n-1)*tread)return;return u<land1?deck:deck-rise*Math.min(n-1,Math.floor((u-land1)/tread)+1);};}
   for(let f=r.fmin;f<levels;f++)for(let k=0;k<5;k++){
     const y=r.Y+f*FH,w=north.length/5;
     if(k===0||k===2||k===4){
