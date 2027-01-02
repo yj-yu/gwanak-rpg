@@ -50,7 +50,7 @@ const SPEC={
   "98":S_({registeredHeight:11.66,fl:2,fh:5.38,floorSource:"서울시 건축물대장 표제부",wall:TL.BEI,blank:TL.DGRb,alt:{when:"short",tile:TL.BEIb,blank:TL.BEIb},src:"111"}),
   "102":S_({fl:4,fh:3.64,floorSource:"서울시 건축물대장 표제부",wall:TL.STN,blank:TL.STNb,canopy:1,ends:1,src:"112"}),
   "150":S_({fl:5,fh:3.81,floorSource:"서울시 건축물대장 표제부",wall:TL.RED,blank:TL.REDb,kit:false,src:"113"}),
-  "153":S_({fl:5,fh:4.54,registeredHeight:window.CampusRegister?.["153"]?.height??23.58,floorSource:"서울시 건축물대장 표제부",wall:TL.WTE,blank:TL.STNb,base:"pil",pilT:TR.BE,kit:false,src:"114"}),
+  "153":S_({fl:5,fh:4.54,registeredHeight:window.CampusRegister?.["153"]?.height??23.58,floorSource:"서울시 건축물대장 표제부",exterior:woojungHall,kit:false,src:"114"}),
   // 기초교육원, 학군단, 멀티미디어강의동, 언어교육원 단지, CJ 국제센터(116~123)
   "61":S_({fl:4,wall:TL.GTE,blank:TL.MTLb,alt:{when:"odd",tile:TL.MTL,blank:TL.MTLb},base:TL.STO,eave:{d:2.6,h:0.5,r:TR.LG},canopy:1,src:"116"}),
   "66b":S_({fl:2,wall:TL.RED,blank:TL.REDb,ends:1,src:"117"}),
@@ -1422,12 +1422,72 @@ function policyWindows(F,Tm,side,n,l,r,y,h,bays,wall,opt={}){
         const pt=side.at(x+x0,d),uv=face?tileUV(texture,x/w,dy/h):trimUV(kind==="reveal"?TR.LG:opt.trim??TR.DG,.5,.5);
         return [pt[0],y+dy,pt[1],...nn,...uv,kind==="reveal"?.77:1,id+uv[0],32+uv[1]];
       });
+      const from=F.c.length;
       quad(face?F:Tm,...points);
+      if(kind==="glass"&&opt.tint)for(let i=from;i<F.c.length;i++)F.c[i]*=opt.tint[(i-from)%3];
     };
-    const cut={left:(w-opening)/2,right:(w+opening)/2,bottom:sill,top:head,depth:opt.depth??.24,frame:.055,
+    const cut={left:opt.left??(w-opening)/2,right:opt.right??(w+opening)/2,bottom:sill,top:head,depth:opt.depth??.24,frame:.055,
       verticals:opt.verticals??[.5],horizontals:opt.horizontals??[.30],sillProjection:.075};
     window.FacadeOpening.surround(emit,w,h,cut);window.FacadeOpening.write(emit,cut);
   }
+}
+
+// 153 우정원. 카카오 로드뷰 2026-08 을 153동 앞 큰길과 체육문화교육연구동 마당 어귀에서 본 것.
+// 밝은 화강석에 넓은 창, 좁은 창, 넓은 창이 한 조인 청록 유리 네 층, 같은 줄을 따라 파라펫에 뚫린 어두운 칸,
+// 1층은 굵은 돌기둥 사이로 물러난 짙은 유리. 북쪽 끝은 71동 마당에서 본 민벽과 꺾인 유리 방이다.
+// 높이와 남쪽 세 면, 동쪽 면, 북쪽 면은 화면에서 재고 비스듬히만 보인 서쪽과 북동쪽은 같은 간격으로 이었다.
+function woojungHall(F,Tm,P,ground,S){
+  const level=gh(108,-457.9)+.05,top=level+21.5,wall=TL.STNb,head=3.4,teal=[.62,1.06,1.02];
+  const rows=[[3.4,8,5,7.2],[8,11.85,8.85,11],[11.85,15.6,12.65,14.85],[15.6,19.15,16.4,18.85],[19.15,21.5,19.5,20.6]];
+  let count=0;
+  for(let i=0;i<P.length;i++){
+    const a=P[i],c=P[(i+1)%P.length],n=outN(a,c,P),s=streetFacade(F,Tm,a,c,n),w=s.w,front=n[1]>.5,east=n[0]>.9;
+    const low=Math.min(...[0,.25,.5,.75,1].map(t=>gh(...s.at(w*t))))-.6;
+    if(low<level)s.panel(0,w,low,level-low,0,wall,Math.max(1,Math.round(w/3.6)));
+    if(n[1]<-.85){// 북쪽 끝: 민벽에 가는 세로 유리 띠 둘, 가운데는 세 면으로 꺾여 나온 유리 방
+      const storeys=[[0,3.4,.9,3.2],...rows.slice(0,4),[19.15,21.5]],strips=[.12,.81],bay=[[.29,0],[.36,.9],[.61,.9],[.68,0]].map(([t,d])=>s.at(w*t,d));
+      const sides=[0,1,2].map(k=>streetFacade(F,Tm,bay[k],bay[k+1],outN(bay[k],bay[k+1],[...bay].reverse())));
+      for(const [y0,y1,lo,hi] of storeys){
+        const y=level+y0,h=y1-y0,glazed=lo!=null;
+        for(const [l,r] of [[0,.10],[.19,.29],[.68,.79],[.88,1]])s.panel(l*w,r*w,y,h,0,wall);
+        for(const t of strips){
+          if(glazed)policyWindows(F,Tm,s,n,(t-.02)*w,(t+.07)*w,y,h,1,wall,{left:.02*w,right:.07*w,sill:.03,head:h-.03,depth:.16,glass:GLASS_START+1,tint:teal,trim:TR.LG,verticals:[],horizontals:[.33,.67]});
+          else s.panel((t-.02)*w,(t+.07)*w,y,h,0,wall);
+        }
+        if(!glazed){s.panel(.29*w,.68*w,y,h,0,wall);continue;}
+        sides.forEach((side,k)=>{const L=side.w;
+          policyWindows(F,Tm,side,outN(bay[k],bay[k+1],[...bay].reverse()),0,L,y,h,1,wall,{left:.05,right:L-.05,sill:lo-y0,head:hi-y0,depth:.14,glass:GLASS_START+1,tint:teal,trim:TR.LG,verticals:k===1?[.25,.5,.75]:[.5],horizontals:[.22]});});
+        count+=5;
+      }
+      flat(Tm,bay,level+19.15,TR.LG);flat(Tm,bay,level,TR.LG,.8,null,true);
+      continue;
+    }
+    const even=Math.max(1,Math.round(w/3.8));
+    const cols=w<10?[[.10,.36],[.42,.58],[.64,.90]].map(q=>q.map(t=>t*w))
+      :east?[[.35,2.6],[3,4.6],[5,7.2],[8.9,11],[12.7,14.8],[16.4,18.5],[20.2,22.3]]
+      :Array.from({length:even},(_,k)=>[(k+.5)*w/even-1.05,(k+.5)*w/even+1.05]);
+    const seam=[0,...cols.slice(1).map((q,k)=>(cols[k][1]+q[0])/2),w];
+    rows.forEach(([y0,y1,lo,hi],f)=>cols.forEach(([l,r],k)=>{
+      const slot=f===4,wide=r-l>1.7;count++;
+      policyWindows(F,Tm,s,n,seam[k],seam[k+1],level+y0,y1-y0,1,wall,{left:l-seam[k],right:r-seam[k],sill:lo-y0,head:hi-y0,
+        depth:slot?.45:.2,glass:slot?TL.DGRb:GLASS_START+1,tint:slot?null:teal,trim:TR.LG,verticals:!slot&&wide?[[.5,0,.27]]:[],horizontals:slot?[]:[.27]});
+    }));
+    // 1층: 돌기둥 사이의 물러난 유리. 길 쪽 세 면은 깊은 현관
+    const deep=front?2.4:.9,n0=Math.max(1,Math.round(w/7.6));
+    const open=w<10?[[1.25,w-1.25]]:east?[[.5,5.4],[6.9,14.2],[15.6,w-.7]]:Array.from({length:n0},(_,k)=>[k*w/n0+.6,(k+1)*w/n0-.6]);
+    [...open,[w]].forEach(([l,r],k)=>{
+      const from=k?open[k-1][1]:0;
+      s.panel(from,l,level,head,0,wall);s.slab(from+.01,l-.01,-deep,-.02,level,head,TR.LG);
+      if(r==null)return;
+      facilityFace(F,s.at(l-.1,-deep),s.at(r+.1,-deep),n,level,level+head,TL.STO,Math.max(1,Math.round((r-l)/3.2)));
+      s.slab(l-.1,r+.1,-deep,0,level-.15,.15,TR.LG);s.slab(l-.1,r+.1,-deep,-.02,level+head-.12,.12,TR.LG);
+    });
+    if(n[1]>.95)for(const k of [0,1])s.slab(1.25,w-1.25,.5*k,.5*k+.5,level-.45-.15*k,.30,TR.LG);
+    if(w<10&&n[0]*n[0]>.2)s.slab(w*(n[0]>0?.69:.31)-.28,w*(n[0]>0?.69:.31)+.28,-.75,-.04,level,head,TR.LG);
+  }
+  flat(Tm,P,top-1.1,TR.RF);ring(Tm,P,.03,top-.16,top,TR.LG,top-1.1);
+  boxT(Tm,[106,-490.5],top-1.1,4.2,4.9,4.2,1.18,TR.LG);
+  return {top,count};
 }
 
 // Roof and single-storey plan are visible between the Hoam bus loop and the

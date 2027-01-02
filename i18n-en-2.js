@@ -10405,3 +10405,8 @@ I18N.add({
 "발표 날":"Presentation day",
 "동아리 공연":"Club show"
 });
+
+/* 2026-12-26 로드뷰를 보고 새로 지은 건물의 글자판 */
+I18N.add({
+"체육문화연구동":"Sports and Culture Bldg"
+});
